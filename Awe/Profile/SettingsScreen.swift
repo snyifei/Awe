@@ -26,6 +26,11 @@ struct SettingsScreen: View {
                             Resume.clear()
                             Task { await router.recommended.renew() }
                         }
+                    Toggle("屏蔽推荐里直播", isOn: Bindable(BlockedKeywords.shared).blocksLive).tint(.green)
+                        .onChange(of: BlockedKeywords.shared.blocksLive) { _, _ in
+                            Resume.clear()
+                            Task { await router.recommended.renew() }
+                        }
                     Toggle("自动连播", isOn: $autoNext).tint(.green)
                     Toggle("隐藏消息未读角标", isOn: Bindable(router).hidesBadge).tint(.green)
                 }

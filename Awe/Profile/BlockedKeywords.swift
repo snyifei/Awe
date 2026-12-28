@@ -14,13 +14,19 @@ final class BlockedKeywords {
     var blocksHDR: Bool {
         didSet { UserDefaults.standard.set(blocksHDR, forKey: "feed.blocksHDR") }
     }
+    /// 屏蔽推荐里混进来的直播卡片，默认开，设置里可关
+    var blocksLive: Bool {
+        didSet { UserDefaults.standard.set(blocksLive, forKey: "feed.blocksLive") }
+    }
     /// 有任何屏蔽在生效（决定推荐一批全被过滤时要不要多拉几批）
-    var isFiltering: Bool { blocksHDR || !all.isEmpty }
+    var isFiltering: Bool { blocksHDR || blocksLive || !all.isEmpty }
 
     private init() {
         all = UserDefaults.standard.stringArray(forKey: "feed.blockedKeywords") ?? []
         blocksHDR = UserDefaults.standard.object(forKey: "feed.blocksHDR") == nil
             ? true : UserDefaults.standard.bool(forKey: "feed.blocksHDR")
+        blocksLive = UserDefaults.standard.object(forKey: "feed.blocksLive") == nil
+            ? true : UserDefaults.standard.bool(forKey: "feed.blocksLive")
     }
 
     /// 一次可以加多个，用逗号、顿号、分号或换行隔开。已经有的不重复加，返回新加了几个
@@ -41,6 +47,7 @@ final class BlockedKeywords {
 
     func blocks(_ post: Post) -> Bool {
         if blocksHDR && post.isHDR { return true }
+        if blocksLive && post.live != nil { return true }
         guard !all.isEmpty else { return false }
         let text = post.caption + "\n" + post.author.name
         return all.contains { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
