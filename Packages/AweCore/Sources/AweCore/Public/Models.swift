@@ -67,6 +67,8 @@ public struct Post: Identifiable, Hashable, Sendable {
     public var duration: Double { raw.duration }
     public var images: [URL] { raw.images.compactMap(URL.init(string:)) }
     public var isGallery: Bool { !raw.images.isEmpty }
+    /// 源视频是 HDR
+    public var isHDR: Bool { raw.isHDR == true }
     /// 和 images 一一对应的实况短片，不是实况的那张是空
     public var clips: [URL?] {
         guard let v = raw.liveVideos, v.count == raw.images.count else { return images.map { _ in nil } }

@@ -29,6 +29,8 @@ struct DYAweme: Identifiable, Codable, Equatable, Sendable {
     /// 省流量档：≥540p 里码率最低的一档（多为 H.265，约为高清的一半），用流量时边下边播用它
     var playSaver: String? = nil
     var gears: [Gear]? = nil
+    /// 源视频是 HDR（is_source_HDR / 码率档的 HDR_type、HDR_bit）。旧缓存缺字段为空
+    var isHDR: Bool? = nil
     struct Gear: Codable, Equatable, Sendable {
         let res: Int
         let url: String
@@ -1265,6 +1267,16 @@ final class DouyinBridge: NSObject, ObservableObject, WKNavigationDelegate {
       }
       return out.some(Boolean) ? out : null;
     };
+    // HDR 判断：源标记，或任意码率档带 HDR 类型/位深，或档名带 hdr
+    const isHDRVideo = v => {
+      if (!v) return false;
+      if (Number(v.is_source_HDR) > 0 || Number(v.source_HDR_type) > 0) return true;
+      return (v.bit_rate || []).some(r => {
+        if (!r) return false;
+        const t = String(r.HDR_type ?? '').trim(), b = String(r.HDR_bit ?? '').trim();
+        return (t && t !== '0') || (b && b !== '0' && b !== '8') || /hdr/i.test(r.gear_name || '');
+      });
+    };
     const mapA = a => {
       const v = a.video || {}, urls = (v.play_addr && v.play_addr.url_list) || [];
       const st = a.statistics || {};
@@ -1285,6 +1297,7 @@ final class DouyinBridge: NSObject, ObservableObject, WKNavigationDelegate {
         playFast: fast && fast !== (best || def) ? fast : null,
         playSaver: (() => { const r = saverRate(v); return r ? (pickRedirect(r.play_addr.url_list) || pickPlay(r.play_addr.url_list)) : null; })(),
         gears: gearList(v),
+        isHDR: isHDRVideo(v),
         q: (br ? (br.gear_name || '?') + ' ' + resOf(br) + 'p h265=' + (br.is_h265 ? 1 : 0) + ' ' + Math.round((br.bit_rate || 0) / 1000) + 'k' : 'nolist')
           + ' | def ' + (pd.width || 0) + 'x' + (pd.height || 0) + ' | gears ' + (v.bit_rate || []).map(r => (r.gear_name || '?') + ':' + Math.round((r.bit_rate || 0) / 1000) + 'k' + (r.is_h265 ? 'h' : '')).join(','),
         // origin_cover = 原比例首帧（竖屏就是竖的）；cover 是网页推荐用的 4:3 横版裁切，会让竖屏视频先显示成横的

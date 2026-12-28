@@ -89,7 +89,7 @@ final class FeedModel: Hashable {
         let m = FeedModel(posts: Resume.load().filter { !BlockedKeywords.shared.blocks($0) }) { _ in
             // 接口会把看过的又给回来，去掉；带屏蔽关键词的也去掉。整批都剩不下就再要一批
             var last: [Post] = []
-            for _ in 0..<(BlockedKeywords.shared.all.isEmpty ? 4 : 8) {
+            for _ in 0..<(BlockedKeywords.shared.isFiltering ? 8 : 4) {
                 last = try await client.recommended()
                 let fresh = last.filter { !Seen.contains($0) && !BlockedKeywords.shared.blocks($0) }
                 #if DEBUG

@@ -21,6 +21,11 @@ struct SettingsScreen: View {
                     NavigationLink { BlockedKeywordsScreen().page(.grouped) } label: {
                         LabeledContent("屏蔽关键词", value: BlockedKeywords.shared.all.isEmpty ? "未设置" : "\(BlockedKeywords.shared.all.count) 个")
                     }
+                    Toggle("屏蔽 HDR 视频", isOn: Bindable(BlockedKeywords.shared).blocksHDR).tint(.green)
+                        .onChange(of: BlockedKeywords.shared.blocksHDR) { _, _ in
+                            Resume.clear()
+                            Task { await router.recommended.renew() }
+                        }
                     Toggle("自动连播", isOn: $autoNext).tint(.green)
                     Toggle("隐藏消息未读角标", isOn: Bindable(router).hidesBadge).tint(.green)
                 }
