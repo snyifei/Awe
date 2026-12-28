@@ -18,6 +18,9 @@ struct SettingsScreen: View {
                 Section {
                     Picker("外观", selection: $appearance) { ForEach(Appearance.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) } }
                     NavigationLink("频道") { StreamSettings().page(.grouped) }
+                    NavigationLink { BlockedKeywordsScreen().page(.grouped) } label: {
+                        LabeledContent("屏蔽关键词", value: BlockedKeywords.shared.all.isEmpty ? "未设置" : "\(BlockedKeywords.shared.all.count) 个")
+                    }
                     Toggle("自动连播", isOn: $autoNext).tint(.green)
                     Toggle("隐藏消息未读角标", isOn: Bindable(router).hidesBadge).tint(.green)
                 }

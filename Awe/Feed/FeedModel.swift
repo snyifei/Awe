@@ -85,19 +85,20 @@ final class FeedModel: Hashable {
             }
         }
         #endif
-        // 推荐没有游标，每次请求都是新的一批
-        let m = FeedModel(posts: Resume.load()) { _ in
-            // 接口会把看过的又给回来，去掉；整批都看过就再要一批
+        // 推荐没有游标，每次请求都是新的一批。缓存里带屏蔽关键词的也不要
+        let m = FeedModel(posts: Resume.load().filter { !BlockedKeywords.shared.blocks($0) }) { _ in
+            // 接口会把看过的又给回来，去掉；带屏蔽关键词的也去掉。整批都剩不下就再要一批
             var last: [Post] = []
-            for _ in 0..<4 {
+            for _ in 0..<(BlockedKeywords.shared.all.isEmpty ? 4 : 8) {
                 last = try await client.recommended()
-                let fresh = last.filter { !Seen.contains($0) }
+                let fresh = last.filter { !Seen.contains($0) && !BlockedKeywords.shared.blocks($0) }
                 #if DEBUG
                 print("DDREC \(last.count) 条，没看过 \(fresh.count)：" + last.map { "\($0.id.suffix(6))/\(Int($0.duration))s" }.joined(separator: " "))
                 #endif
                 if !fresh.isEmpty { return (fresh, "more") }
             }
-            return (last, "more")
+            // 都看过也比没得看强，但带屏蔽关键词的绝不放回来
+            return (last.filter { !BlockedKeywords.shared.blocks($0) }, "more")
         }
         m.resumes = true
         return m
@@ -210,7 +211,7 @@ final class FeedModel: Hashable {
         guard current != nil else { return }
         pool.prepare(near: (near ?? [index + 1, index - 1]).filter(posts.indices.contains).map { posts[$0] })
         Places.prepare(Array(posts.dropFirst(index + 1).prefix(2)))
-        if resumes { Resume.save(Array(posts.dropFirst(index + 1).filter { !Seen.contains($0) }.prefix(4))) }
+        if resumes { Resume.save(Array(posts.dropFirst(index + 1).filter { !Seen.contains($0) && !BlockedKeywords.shared.blocks($0) }.prefix(4))) }
         if posts.count - index <= 5 { Task { await loadMore() } }
     }
 

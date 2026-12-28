@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import AweCore
+import SwiftUI
+
+/// 推荐流的屏蔽关键词：文案（含话题标签）或作者名里带了就不出现，只存本机
+@MainActor
+@Observable
+final class BlockedKeywords {
+    static let shared = BlockedKeywords()
+    private(set) var all: [String] {
+        didSet { UserDefaults.standard.set(all, forKey: "feed.blockedKeywords") }
+    }
+
+    private init() {
+        all = UserDefaults.standard.stringArray(forKey: "feed.blockedKeywords") ?? []
+    }
+
+    /// 一次可以加多个，用逗号、顿号、分号或换行隔开。已经有的不重复加，返回新加了几个
+    @discardableResult
+    func add(_ raw: String) -> Int {
+        let parts = raw.split(whereSeparator: { ",，、;；\n".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "#")) }
+            .filter { !$0.isEmpty && $0.count <= 50 }
+        var known = Set(all.map { $0.lowercased() }), added = 0
+        for word in parts where all.count < 200 && known.insert(word.lowercased()).inserted {
+            all.append(word)
+            added += 1
+        }
+        return added
+    }
+
+    func remove(at offsets: IndexSet) { all.remove(atOffsets: offsets) }
+
+    func blocks(_ post: Post) -> Bool {
+        guard !all.isEmpty else { return false }
+        let text = post.caption + "\n" + post.author.name
+        return all.contains { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    }
+}
+
+struct BlockedKeywordsScreen: View {
+    @Environment(Router.self) private var router
+    private var blocked: BlockedKeywords { BlockedKeywords.shared }
+    @State private var draft = ""
+    @State private var refresh: Task<Void, Never>?
+
+    var body: some View {
+        List {
+            Group {
+                Section {
+                    HStack(spacing: 12) {
+                        TextField("输入关键词", text: $draft)
+                            .submitLabel(.done)
+                            .autocorrectionDisabled()
+                            .onSubmit(add)
+                        Button("添加", action: add)
+                            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                } footer: {
+                    Text("只屏蔽推荐流，不影响关注、搜索和作者主页。视频文案（含话题标签）或作者名里带关键词就不出现，不区分大小写。一次加多个用逗号隔开。")
+                }
+                Section {
+                    if blocked.all.isEmpty {
+                        Text("还没有屏蔽关键词").foregroundStyle(.secondary)
+                    } else {
+                        ForEach(blocked.all, id: \.self) { Text($0) }
+                            .onDelete { offsets in
+                                blocked.remove(at: offsets)
+                                scheduleRefresh()
+                            }
+                    }
+                } header: {
+                    if !blocked.all.isEmpty { Text("已屏蔽 \(blocked.all.count) 个") }
+                }
+            }
+            .listRowBackground(Color.card)
+        }
+        .navigationTitle("屏蔽关键词")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { if !blocked.all.isEmpty { EditButton() } }
+    }
+
+    private func add() {
+        guard blocked.add(draft) > 0 else { return }
+        draft = ""
+        scheduleRefresh()
+    }
+
+    /// 改完等一下再刷新推荐，连续加几个只刷一次。正在看的这条照常放，后面的换掉
+    private func scheduleRefresh() {
+        refresh?.cancel()
+        refresh = Task {
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !Task.isCancelled else { return }
+            Resume.clear()
+            await router.recommended.renew()
+        }
+    }
+}
