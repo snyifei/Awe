@@ -246,6 +246,18 @@ struct WatchScreen: View {
               } else if isMain, !theater {
                   StreamFlash(stream: router.stream, isSwiping: isSwiping)
                       .position(x: (width - safe.trailing + safe.leading) / 2, y: press.barY)
+                  // 单频道时频道栏藏了，搜索还得留着
+                  if !isClean, !showsPanel, !writes {
+                      Button { router.open(.search) } label: {
+                          Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                              .frame(width: 40, height: 40).contentShape(.circle)
+                              .glassEffect(.regular.tint(.black.opacity(0.07)), in: .circle)
+                      }
+                      .buttonStyle(.plain)
+                      .accessibilityLabel("搜索")
+                      .padding(.trailing, 14).padding(.top, safe.top + 2)
+                      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                  }
               }
               if !hasStrip, !isClean, !theater {
                   // 胶囊旁边放得下就和它齐平，放不下就在它上面；桌面那样立着时在上半屏的画面角上
