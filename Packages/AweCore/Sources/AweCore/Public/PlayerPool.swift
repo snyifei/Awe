@@ -507,7 +507,7 @@ public final class PlayerPool {
     public func toggleMute() {
         SoundTrack.setMuted(!SoundTrack.muted)
         clock.isMuted = SoundTrack.muted
-        if let s = slot(currentID) { s.player.isMuted = SoundTrack.muted }
+        for s in slots { s.player.isMuted = SoundTrack.muted }
     }
 
     private func start(_ s: Slot) {
