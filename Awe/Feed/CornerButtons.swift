@@ -17,7 +17,7 @@ struct CornerButtons: View {
 
     @State private var frame = CGRect.zero
 
-    static let size = CGSize(width: 50, height: 156)
+    static let size = CGSize(width: 50, height: 138)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,10 +46,10 @@ struct CornerButtons: View {
             .buttonStyle(.plain)
             .accessibilityLabel(title)
             Button(action: comment) {
-                VStack(spacing: 1) {
-                    Image(systemName: "text.bubble")
-                    if commentCount > 0 { Text(commentCount.short).font(.system(size: 10, weight: .semibold)).monospacedDigit() }
-                }
+                Image(systemName: "text.bubble")
+                    .overlay(alignment: .bottom) {
+                        if commentCount > 0 { Text(commentCount.short).font(.system(size: 10, weight: .semibold)).monospacedDigit().offset(y: 15) }
+                    }
                 .frame(width: Self.size.width, height: Self.size.height / 3).contentShape(.rect)
             }
             .buttonStyle(.plain)

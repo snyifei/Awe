@@ -82,7 +82,7 @@ struct WatchScreen: View {
             // 宽屏：胶囊原地长成面板，停在左边
             let docks = fold == nil && isWide && showsPanel
             // 视频页顶部的频道栏：竖屏、没系统侧栏（Duo 外屏不显示，展开/直板机才有）、没折、主流、非沉浸状态
-            let showsChannels = isMain && fold == nil && rail == 0 && geo.size.height > geo.size.width && !isClean && !showsPanel && !writes
+            let showsChannels = isMain && StreamOrder.shared.shown.count > 1 && fold == nil && rail == 0 && geo.size.height > geo.size.width && !isClean && !showsPanel && !writes
             let below = fold.map { $0.isTabletop ? full - $0.first.maxY : 0 } ?? (isWide ? 0 : sheetHeight)
             ZStack {
               ZStack {

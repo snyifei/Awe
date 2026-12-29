@@ -508,6 +508,11 @@ public final class PlayerPool {
         SoundTrack.setMuted(!SoundTrack.muted)
         clock.isMuted = SoundTrack.muted
         for s in slots { s.player.isMuted = SoundTrack.muted }
+        // 第一个视频静音时声音通道可能没真正起来，出声时重启当前这条
+        if !SoundTrack.muted, let s = slot(currentID), s.sound != nil, !userPaused {
+            lead(s, from: clock.time)
+            rejoin(s)
+        }
     }
 
     private func start(_ s: Slot) {
