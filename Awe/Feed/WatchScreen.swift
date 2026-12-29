@@ -239,7 +239,9 @@ struct WatchScreen: View {
                   let isBeside = (width - 460) / 2 > CornerButtons.size.width + 24
                   let bottom = fold.map { $0.first.maxY - 20 } ?? full - Self.barBottom(safe) - (isBeside ? 0 : 54 + 12)
                   CornerButtons(press: press, isOpen: isToolsUp, title: isMain ? "消息" : "返回", symbol: isMain ? "bubble" : "chevron.backward",
-                                badge: isMain ? router.allUnread : 0, isShown: sheetHeight <= 40 && !writes && scrub == nil) { isMain ? router.open(.messages) : router.back() }
+                                badge: isMain ? router.allUnread : 0, commentCount: model.current.map { Reactions.of($0).comments } ?? 0,
+                                comment: { if let post = model.current { opened(post) } },
+                                isShown: sheetHeight <= 40 && !writes && scrub == nil) { isMain ? router.open(.messages) : router.back() }
                       .position(x: width - (isBeside ? 20 : 12) - CornerButtons.size.width / 2, y: bottom - CornerButtons.size.height / 2)
               }
               WatchTools(model: model, isMain: isMain, press: press, namesOnRight: press.center.x < width / 2,

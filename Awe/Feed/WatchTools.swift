@@ -34,8 +34,9 @@ struct WatchTools: View {
                     ToolItem(title: "保存", symbol: "square.and.arrow.down", action: .run(tools.save)),
                     ToolItem(title: "不感兴趣", symbol: "hand.thumbsdown", action: .run(tools.dislike)), settings]
         }
-        // 视频的那些（听抖音、倍速、清晰度、保存、不感兴趣）挪到长按画面的轮盘里了，工具只留导航
-        return head + [settings]
+        // 视频的那些（听抖音、倍速、清晰度、保存、不感兴趣）挪到长按画面的轮盘里了，工具只留导航和弹幕开关
+        let danmaku = ToolItem(title: DanmakuSettings.shared.isOn ? "弹幕开" : "弹幕关", symbol: "caption.bubble", action: .run { DanmakuSettings.shared.isOn.toggle() })
+        return head + [danmaku, settings]
     }
 }
 
