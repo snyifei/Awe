@@ -31,6 +31,13 @@ struct SettingsScreen: View {
                             Resume.clear()
                             Task { await router.recommended.renew() }
                         }
+                    Stepper(value: Bindable(BlockedKeywords.shared).minLikes, in: 0...100000, step: 1000) {
+                        LabeledContent("低赞过滤", value: BlockedKeywords.shared.minLikes == 0 ? "关闭" : "低于 \(BlockedKeywords.shared.minLikes) 赞屏蔽")
+                    }
+                    .onChange(of: BlockedKeywords.shared.minLikes) { _, _ in
+                        Resume.clear()
+                        Task { await router.recommended.renew() }
+                    }
                     Toggle("自动连播", isOn: $autoNext).tint(.green)
                     Toggle("隐藏消息未读角标", isOn: Bindable(router).hidesBadge).tint(.green)
                 }

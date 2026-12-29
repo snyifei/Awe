@@ -18,8 +18,12 @@ final class BlockedKeywords {
     var blocksLive: Bool {
         didSet { UserDefaults.standard.set(blocksLive, forKey: "feed.blocksLive") }
     }
+    /// 低赞过滤：点赞数低于这个数就不出现在推荐流，0 表示关闭。默认 8000（沿用 DYYY 备份里的设置）
+    var minLikes: Int {
+        didSet { UserDefaults.standard.set(minLikes, forKey: "feed.minLikes") }
+    }
     /// 有任何屏蔽在生效（决定推荐一批全被过滤时要不要多拉几批）
-    var isFiltering: Bool { blocksHDR || blocksLive || !all.isEmpty }
+    var isFiltering: Bool { blocksHDR || blocksLive || minLikes > 0 || !all.isEmpty }
 
     private init() {
         all = UserDefaults.standard.stringArray(forKey: "feed.blockedKeywords") ?? []
@@ -27,6 +31,8 @@ final class BlockedKeywords {
             ? true : UserDefaults.standard.bool(forKey: "feed.blocksHDR")
         blocksLive = UserDefaults.standard.object(forKey: "feed.blocksLive") == nil
             ? true : UserDefaults.standard.bool(forKey: "feed.blocksLive")
+        minLikes = UserDefaults.standard.object(forKey: "feed.minLikes") == nil
+            ? 8000 : UserDefaults.standard.integer(forKey: "feed.minLikes")
     }
 
     /// 一次可以加多个，用逗号、顿号、分号或换行隔开。已经有的不重复加，返回新加了几个
@@ -48,6 +54,7 @@ final class BlockedKeywords {
     func blocks(_ post: Post) -> Bool {
         if blocksHDR && post.isHDR { return true }
         if blocksLive && post.live != nil { return true }
+        if minLikes > 0 && post.live == nil && post.likes < minLikes { return true }
         guard !all.isEmpty else { return false }
         let text = post.caption + "\n" + post.author.name
         return all.contains { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
