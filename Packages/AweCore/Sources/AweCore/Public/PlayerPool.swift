@@ -151,8 +151,10 @@ public final class PlayerPool {
     public init() {
         for s in slots { configure(s.player) }
         // 静音中按音量键（加或减）就开启声音，不用点左下角喇叭
-        volumeWatch = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new]) { [weak self] _, change in
-            guard change.newValue != nil else { return }
+        // 会话没激活时 outputVolume 不通知，先激活
+        AudioSession.activate()
+        volumeWatch = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new, .old]) { [weak self] _, change in
+            guard let new = change.newValue, let old = change.oldValue, new != old else { return }
             Task { @MainActor in
                 guard let self, SoundTrack.muted else { return }
                 self.toggleMute()

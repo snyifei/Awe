@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import AweCore
+import MediaPlayer
 import SwiftUI
 
 /// 静音键（原弹幕开关的位置）：打开默认静音，点一下开启声音，再点静音
@@ -18,6 +19,8 @@ struct MuteSwitch: View {
         .animation(.smooth(duration: 0.2), value: muted)
         .accessibilityLabel("静音")
         .accessibilityValue(muted ? "静音中" : "有声音")
+        // 隐藏的系统音量视图：没有它，音量键变化不通知 App，静音时按音量键出声就失效
+        .background { VolumeView().frame(width: 1, height: 1).opacity(0.01) }
     }
 }
 
@@ -85,4 +88,14 @@ struct DanmakuBar: View {
             } catch { router.handle(error); draft.focus() }
         }
     }
+}
+
+/// 隐藏的 MPVolumeView，只为让音量键事件通知到 App
+private struct VolumeView: UIViewRepresentable {
+    func makeUIView(context: Context) -> MPVolumeView {
+        let v = MPVolumeView(frame: .zero)
+        v.showsRouteButton = false
+        return v
+    }
+    func updateUIView(_ uiView: MPVolumeView, context: Context) {}
 }
