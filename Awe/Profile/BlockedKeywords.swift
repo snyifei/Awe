@@ -22,8 +22,16 @@ final class BlockedKeywords {
     var minLikes: Int {
         didSet { UserDefaults.standard.set(minLikes, forKey: "feed.minLikes") }
     }
+    /// 屏蔽横屏视频（Web 推荐里横屏长视频多），默认开，设置里可关
+    var blocksLandscape: Bool {
+        didSet { UserDefaults.standard.set(blocksLandscape, forKey: "feed.blocksLandscape") }
+    }
+    /// 时长上限（秒）：超过就不出现在推荐流，0 表示关闭
+    var maxDuration: Int {
+        didSet { UserDefaults.standard.set(maxDuration, forKey: "feed.maxDuration") }
+    }
     /// 有任何屏蔽在生效（决定推荐一批全被过滤时要不要多拉几批）
-    var isFiltering: Bool { blocksHDR || blocksLive || minLikes > 0 || !all.isEmpty }
+    var isFiltering: Bool { blocksHDR || blocksLive || blocksLandscape || minLikes > 0 || maxDuration > 0 || !all.isEmpty }
 
     private init() {
         all = UserDefaults.standard.stringArray(forKey: "feed.blockedKeywords") ?? []
@@ -33,6 +41,9 @@ final class BlockedKeywords {
             ? true : UserDefaults.standard.bool(forKey: "feed.blocksLive")
         minLikes = UserDefaults.standard.object(forKey: "feed.minLikes") == nil
             ? 8000 : UserDefaults.standard.integer(forKey: "feed.minLikes")
+        blocksLandscape = UserDefaults.standard.object(forKey: "feed.blocksLandscape") == nil
+            ? true : UserDefaults.standard.bool(forKey: "feed.blocksLandscape")
+        maxDuration = UserDefaults.standard.integer(forKey: "feed.maxDuration")
     }
 
     /// 一次可以加多个，用逗号、顿号、分号或换行隔开。已经有的不重复加，返回新加了几个
@@ -55,6 +66,8 @@ final class BlockedKeywords {
         if blocksHDR && post.isHDR { return true }
         if blocksLive && post.live != nil { return true }
         if minLikes > 0 && post.live == nil && post.likes < minLikes { return true }
+        if blocksLandscape && post.live == nil && post.aspect > 1 { return true }
+        if maxDuration > 0 && post.live == nil && post.duration > Double(maxDuration) { return true }
         guard !all.isEmpty else { return false }
         let text = post.caption + "\n" + post.author.name
         return all.contains { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }

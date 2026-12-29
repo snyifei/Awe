@@ -12,6 +12,7 @@ struct SettingsScreen: View {
     @AppStorage(Appearance.key) private var appearance = 0
     @AppStorage("play.autonext") private var autoNext = false
     @State private var minLikesDraft = ""
+    @State private var maxDurationDraft = ""
 
     var body: some View {
         Form {
@@ -50,6 +51,31 @@ struct SettingsScreen: View {
                     .onAppear {
                         if minLikesDraft.isEmpty && BlockedKeywords.shared.minLikes > 0 {
                             minLikesDraft = "\(BlockedKeywords.shared.minLikes)"
+                        }
+                    }
+                    Toggle("屏蔽横屏视频", isOn: Bindable(BlockedKeywords.shared).blocksLandscape).tint(.green)
+                        .onChange(of: BlockedKeywords.shared.blocksLandscape) { _, _ in
+                            Resume.clear()
+                            Task { await router.recommended.renew() }
+                        }
+                    HStack {
+                        Text("时长上限")
+                        Spacer()
+                        TextField("0 关闭", text: $maxDurationDraft)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 120)
+                            .onSubmit {
+                                BlockedKeywords.shared.maxDuration = max(0, Int(maxDurationDraft) ?? 0)
+                                maxDurationDraft = BlockedKeywords.shared.maxDuration == 0 ? "" : "\(BlockedKeywords.shared.maxDuration)"
+                                Resume.clear()
+                                Task { await router.recommended.renew() }
+                            }
+                        Text("秒以上屏蔽").foregroundStyle(.secondary)
+                    }
+                    .onAppear {
+                        if maxDurationDraft.isEmpty && BlockedKeywords.shared.maxDuration > 0 {
+                            maxDurationDraft = "\(BlockedKeywords.shared.maxDuration)"
                         }
                     }
                     Toggle("自动连播", isOn: $autoNext).tint(.green)
