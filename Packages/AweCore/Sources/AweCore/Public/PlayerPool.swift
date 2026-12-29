@@ -85,7 +85,12 @@ public final class PlayerPool {
     @ObservationIgnored private var positions: [String: Double] = [:]
     @ObservationIgnored private var ticker: (AVPlayer, Any)?
     @ObservationIgnored private var status: NSKeyValueObservation?
-    @ObservationIgnored private var volumeWatch: NSKeyValueObservation?
+    /// 所有活着的播放池（每个频道一个）。静音状态是全局的，切换时要作用到每一个池，
+    /// 不然音量键可能被别的频道的池先接走：全局标记翻了，正在看的这个池的播放器还静着，
+    /// 滑到下一条 start() 重新读标记才有声——这正是之前音量键第一条不出声的原因
+    private final class WeakPool { weak var pool: PlayerPool?; init(_ pool: PlayerPool) { self.pool = pool } }
+    private static var allPools: [WeakPool] = []
+    private static var volumeWatch: NSKeyValueObservation?
     @ObservationIgnored private var switching: Task<Void, Never>?
     @ObservationIgnored private var stalled: Task<Void, Never>?
     /// 流里的直播：同时只连当前这一间
@@ -150,14 +155,17 @@ public final class PlayerPool {
 
     public init() {
         for s in slots { configure(s.player) }
-        // 静音中按音量键（加或减）就开启声音，不用点左下角喇叭
-        // 会话没激活时 outputVolume 不通知，先激活
-        AudioSession.activate()
-        volumeWatch = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new, .old]) { [weak self] _, change in
-            guard let new = change.newValue, let old = change.oldValue, new != old else { return }
-            Task { @MainActor in
-                guard let self, SoundTrack.muted else { return }
-                self.toggleMute()
+        Self.allPools.append(WeakPool(self))
+        // 静音中按音量键（加或减）就开启声音。只装一个全局监听，作用到所有池
+        if Self.volumeWatch == nil {
+            AudioSession.activate()
+            Self.volumeWatch = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new, .old]) { _, change in
+                guard let new = change.newValue, let old = change.oldValue, new != old else { return }
+                Task { @MainActor in
+                    guard SoundTrack.muted else { return }
+                    SoundTrack.setMuted(false)
+                    PlayerPool.applyMuteToAllPools()
+                }
             }
         }
         #if DEBUG
@@ -170,9 +178,7 @@ public final class PlayerPool {
     }
 
     private func configure(_ p: AVPlayer) {
-        // 静音靠音量归零，不用 isMuted：isMuted 开播的视频音轨可能不加载，解除静音后当前这条还是没声
-        p.isMuted = false
-        p.volume = SoundTrack.muted ? 0 : 1
+        p.isMuted = SoundTrack.muted
         // 刷到就播：不等缓冲攒够，有数据就出画面
         p.automaticallyWaitsToMinimizeStalling = false
         p.actionAtItemEnd = .none
@@ -509,18 +515,21 @@ public final class PlayerPool {
 
     public func toggleMute() {
         SoundTrack.setMuted(!SoundTrack.muted)
+        Self.applyMuteToAllPools()
+    }
+
+    private static func applyMuteToAllPools() {
+        allPools = allPools.filter { $0.pool != nil }
+        for box in allPools { box.pool?.applyMuteState() }
+    }
+
+    private func applyMuteState() {
         clock.isMuted = SoundTrack.muted
-        for s in slots { s.player.isMuted = false; s.player.volume = SoundTrack.muted ? 0 : 1 }
-        // 第一个视频静音时声音通道可能没真正起来，出声时重启当前这条
-        if !SoundTrack.muted, let s = slot(currentID), s.sound != nil, !userPaused {
-            lead(s, from: clock.time)
-            rejoin(s)
-        }
+        for s in slots { s.player.isMuted = SoundTrack.muted }
     }
 
     private func start(_ s: Slot) {
-        s.player.isMuted = false
-        s.player.volume = SoundTrack.muted ? 0 : 1
+        s.player.isMuted = SoundTrack.muted
         DispatchQueue.global(qos: .userInitiated).async { AudioSession.activate() }
         s.player.defaultRate = effectiveRate
         if s.leads || isAway, s.sound != nil {
@@ -706,8 +715,7 @@ public final class PlayerPool {
         switching = Task { [weak self] in
             let next = AVPlayer(playerItem: item)
             self?.configure(next)
-            next.isMuted = false
-            next.volume = 0
+            next.isMuted = true
             @MainActor func giveUp() {
                 DYVideoQuality.setOverride(before, for: id)
                 guard let self, self.currentID == id else { return }
@@ -746,8 +754,7 @@ public final class PlayerPool {
         if let (p, t) = ticker { p.removeTimeObserver(t); ticker = nil }
         if let o = s.endObserver { NotificationCenter.default.removeObserver(o); s.endObserver = nil }
         silence(s)
-        next.isMuted = false
-        next.volume = SoundTrack.muted ? 0 : 1
+        next.isMuted = SoundTrack.muted
         s.player = next
         s.sound = sound
         if let item = next.currentItem { install(item, in: s) }
