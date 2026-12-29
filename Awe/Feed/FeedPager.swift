@@ -159,6 +159,7 @@ final class FeedPagerController: UIViewController, UICollectionViewDelegate {
         collection = UICollectionView(frame: view.bounds, collectionViewLayout: layout)
         collection.backgroundColor = AmbientView.base
         collection.isPagingEnabled = true
+        collection.decelerationRate = .fast // 上滑翻页更跟手，默认档太拖
         collection.showsVerticalScrollIndicator = false
         collection.contentInsetAdjustmentBehavior = .never
         collection.scrollsToTop = false
