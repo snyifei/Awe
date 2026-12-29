@@ -28,6 +28,13 @@ final class SoundTrack: @unchecked Sendable {
     private static let queue = DispatchQueue(label: "awe.sound", qos: .userInteractive)
     private static let out = Output()
     nonisolated(unsafe) private static weak var current: SoundTrack?
+    /// 打开 App 时静音（设置 play.muteOnLaunch，默认开）：点一下画面取消静音
+    nonisolated(unsafe) static var muted: Bool = UserDefaults.standard.object(forKey: "play.muteOnLaunch") == nil
+        ? true : UserDefaults.standard.bool(forKey: "play.muteOnLaunch")
+    static func setMuted(_ on: Bool) {
+        muted = on
+        queue.async { out.fade(to: on ? 0 : 1, over: 0.02) }
+    }
     #if DEBUG
     nonisolated(unsafe) static var log: (@Sendable (String) -> Void)?
     #endif
@@ -240,7 +247,7 @@ final class SoundTrack: @unchecked Sendable {
         tempo = rate
         steerUntil = 0
         isSounding = true
-        out.fade(to: 1, over: 0.02)
+        out.fade(to: Self.muted ? 0 : 1, over: 0.02)
         #if DEBUG
         Self.log?(String(format: "从 %.2fs 起出声，%.0fms 后进耳朵", time, wait * 1000))
         #endif

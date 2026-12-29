@@ -11,6 +11,7 @@ struct SettingsScreen: View {
     @State private var cache: Int?
     @AppStorage(Appearance.key) private var appearance = 0
     @AppStorage("play.autonext") private var autoNext = false
+    @AppStorage("play.muteOnLaunch") private var muteOnLaunch = true
     @State private var minLikesDraft = ""
     @State private var maxDurationDraft = ""
 
@@ -78,6 +79,7 @@ struct SettingsScreen: View {
                             maxDurationDraft = "\(BlockedKeywords.shared.maxDuration)"
                         }
                     }
+                    Toggle("打开时静音", isOn: $muteOnLaunch).tint(.green)
                     Toggle("自动连播", isOn: $autoNext).tint(.green)
                     Toggle("隐藏消息未读角标", isOn: Bindable(router).hidesBadge).tint(.green)
                 }

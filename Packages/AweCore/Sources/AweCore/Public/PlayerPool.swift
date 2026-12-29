@@ -491,7 +491,15 @@ public final class PlayerPool {
         }
     }
 
+    /// 打开时静音中：点一下画面先取消静音，不暂停
+    public var isMuted: Bool { SoundTrack.muted }
+    public func unmute() {
+        SoundTrack.setMuted(false)
+        if let s = slot(currentID) { s.player.isMuted = false }
+    }
+
     private func start(_ s: Slot) {
+        s.player.isMuted = SoundTrack.muted
         // 声音归谁出还没定，定下来会再来一次
         guard s.settling == nil else { return }
         DispatchQueue.global(qos: .userInitiated).async { AudioSession.activate() }
@@ -506,7 +514,10 @@ public final class PlayerPool {
         if let timebase = s.player.currentItem?.timebase { s.sound?.follow(timebase) }
     }
 
-    public func togglePause() { userPaused ? resume() : pause() }
+    public func togglePause() {
+        if SoundTrack.muted { unmute(); return }
+        userPaused ? resume() : pause()
+    }
 
     public func pause() {
         userPaused = true
@@ -718,7 +729,7 @@ public final class PlayerPool {
         if let (p, t) = ticker { p.removeTimeObserver(t); ticker = nil }
         if let o = s.endObserver { NotificationCenter.default.removeObserver(o); s.endObserver = nil }
         silence(s)
-        next.isMuted = false
+        next.isMuted = SoundTrack.muted
         s.player = next
         s.sound = sound
         if let item = next.currentItem { install(item, in: s) }
