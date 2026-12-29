@@ -153,11 +153,11 @@ final class FeedPagerController: UIViewController, UICollectionViewDelegate {
         }
         model.onUnzoom = { [weak self] in self?.eachCell { $0.unzoom() } }
         AweClient.logLaunch("pager")
-        view.backgroundColor = AmbientView.base
+        view.backgroundColor = .black
         layout.minimumLineSpacing = 0
         layout.minimumInteritemSpacing = 0
         collection = UICollectionView(frame: view.bounds, collectionViewLayout: layout)
-        collection.backgroundColor = AmbientView.base
+        collection.backgroundColor = .black
         collection.isPagingEnabled = true
         collection.decelerationRate = .fast // 上滑翻页更跟手，默认档太拖
         collection.showsVerticalScrollIndicator = false

@@ -87,7 +87,7 @@ struct WatchScreen: View {
             ZStack {
               ZStack {
                 // 还没有作品时点空白处也能收起工具条，有了就由画面自己处理
-                Color(AmbientView.base).onTapGesture { showsTools = false }
+                Color.black.onTapGesture { showsTools = false }
                 pages(isLocked: theater) { m, isCurrent in
                     FeedPager(model: m, isFront: isCurrent && isFront, scene: scenePhase, isClean: isClean && isCurrent, canZoom: fold == nil && !showsPanel && !writes,
                               // 键盘也算在 safe.bottom 里，画面不跟着它动
@@ -326,7 +326,7 @@ struct WatchScreen: View {
                 }
             }
         }
-        .background(Color(AmbientView.base))
+        .background(Color.black)
         .overlay {
             if isMain, isFront, !guideSeen, !model.posts.isEmpty, !isClean {
                 GuideOverlay { guideSeen = true }.transition(.opacity)
@@ -380,7 +380,7 @@ struct WatchScreen: View {
                     ForEach(StreamOrder.shared.shown, id: \.self) { s in
                         let m = router.model(s)
                         ZStack {
-                            Color(AmbientView.base).onTapGesture { showsTools = false }
+                            Color.black.onTapGesture { showsTools = false }
                             if !m.posts.isEmpty { page(m, s == router.stream) } else if s != router.stream { ProgressView().controlSize(.large) }
                         }
                         .containerRelativeFrame([.horizontal, .vertical])

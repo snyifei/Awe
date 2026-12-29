@@ -37,7 +37,7 @@ final class FeedCell: UICollectionViewCell {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        contentView.backgroundColor = AmbientView.base
+        contentView.backgroundColor = .black
         contentView.clipsToBounds = true
         cover.contentMode = .scaleAspectFill
         cover.clipsToBounds = true
@@ -46,6 +46,8 @@ final class FeedCell: UICollectionViewCell {
         [cover, video].forEach(canvas.addSubview)
         card.addSubview(canvas)
         [card, gallery].forEach(zoomer.addSubview)
+        // 留边纯黑，不用封面模糊色填充
+        ambient.isHidden = true
         [ambient, zoomer, danmaku, pauseMark].forEach(contentView.addSubview)
         video.isUserInteractionEnabled = false
         pauseMark.tintColor = .white.withAlphaComponent(0.85)
