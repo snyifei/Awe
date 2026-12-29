@@ -50,6 +50,8 @@ struct WatchScreen: View {
     @State private var page = UUID()
     /// 第一次进来给一次手势提示
     @AppStorage("guide.seen") private var guideSeen = false
+    /// 开屏静音提示，只在进来时闪一次
+    @State private var showsMuteHint = true
     @Namespace private var glass
 
     /// 横屏视频（宽大于高）才给横过来看
@@ -103,6 +105,17 @@ struct WatchScreen: View {
                 if !model.posts.isEmpty {
                     HeartLayer(hearts: hearts)
                 }
+                if showsMuteHint, isMain {
+                    Text("已静音播放，音量键可开启声音")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.white)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .background(.black.opacity(0.55), in: .capsule)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(.top, safe.top + 56)
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                        .task { try? await Task.sleep(for: .seconds(3)); withAnimation(.smooth(duration: 0.4)) { showsMuteHint = false } }
+                }
                 if isMain, router.stream == .nearby, Locator.shared.city == nil { CityMissing() } else { FeedPlaceholder(model: model) }
                 if fold == nil, let post = model.current {
                     let box = CGSize(width: width, height: full)
@@ -113,7 +126,7 @@ struct WatchScreen: View {
                         // 面板开着、正在拖进度时让画面干净
                         let hidesText = isClean || theater || docks || scrub != nil || writes || post.live != nil
                         if !hidesText, !post.isGallery {
-                            MuteSwitch(pool: model.pool).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6).padding(.bottom, -14).transition(.opacity)
+                            VolumeHost()
                         }
                         if !hidesText, !post.words.isEmpty {
                             CaptionText(post: post, isOpen: readsAll, hit: $captionHit).id(post.id).padding(.horizontal, 6)
@@ -238,7 +251,7 @@ struct WatchScreen: View {
                   // 胶囊旁边放得下就和它齐平，放不下就在它上面；桌面那样立着时在上半屏的画面角上
                   let isBeside = (width - 460) / 2 > CornerButtons.size.width + 24
                   let bottom = fold.map { $0.first.maxY - 20 } ?? full - Self.barBottom(safe) - (isBeside ? 0 : 54 + 12)
-                  CornerButtons(press: press, isOpen: isToolsUp, title: isMain ? "消息" : "返回", symbol: isMain ? "bubble" : "chevron.backward",
+                  CornerButtons(press: press, isOpen: isToolsUp, title: isMain ? "消息" : "返回", symbol: isMain ? "at.sign" : "chevron.backward",
                                 badge: isMain ? router.allUnread : 0, commentCount: model.current.map { Reactions.of($0).comments } ?? 0,
                                 comment: { if let post = model.current { opened(post) } },
                                 isShown: sheetHeight <= 40 && !writes && scrub == nil) { isMain ? router.open(.messages) : router.back() }
@@ -422,7 +435,7 @@ struct WatchScreen: View {
             if writes {
                 DanmakuBar { try await model.pool.sendDanmaku($0) } close: { withAnimation(.smooth(duration: 0.3)) { writes = false } }
             } else {
-                if !post.isGallery, post.live == nil { MuteSwitch(pool: model.pool).padding(.trailing, -20) }
+                VolumeHost()
                 GlassBar(post: post, model: model, isCompact: true, locksSpeed: locksSpeed, scrub: $scrub) {}
                 step("上一条", "chevron.up", -1).disabled(model.index == 0)
                 step("下一条", "chevron.down", 1)

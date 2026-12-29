@@ -3,25 +3,9 @@ import AweCore
 import MediaPlayer
 import SwiftUI
 
-/// 静音键（原弹幕开关的位置）：打开默认静音，点一下开启声音，再点静音
-struct MuteSwitch: View {
-    let pool: PlayerPool
-    var body: some View {
-        let muted = pool.clock.isMuted
-        Button { pool.toggleMute() } label: {
-            Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white.opacity(muted ? 0.85 : 0.6))
-                .shadow(color: .black.opacity(0.3), radius: 1.5)
-                .frame(width: 44, height: 44, alignment: .leading).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .animation(.smooth(duration: 0.2), value: muted)
-        .accessibilityLabel("静音")
-        .accessibilityValue(muted ? "静音中" : "有声音")
-        // 隐藏的系统音量视图：没有它，音量键变化不通知 App，静音时按音量键出声就失效
-        .background { VolumeView().frame(width: 1, height: 1).opacity(0.01) }
-    }
+/// 隐藏的系统音量视图宿主：没有它，音量键变化不通知 App，静音时按音量键出声就失效
+struct VolumeHost: View {
+    var body: some View { VolumeView().frame(width: 1, height: 1).opacity(0.01) }
 }
 
 /// 底下那条玻璃变成的输入框。发出去的弹幕落在按下发送的那一秒
@@ -91,7 +75,7 @@ struct DanmakuBar: View {
 }
 
 /// 隐藏的 MPVolumeView，只为让音量键事件通知到 App
-private struct VolumeView: UIViewRepresentable {
+struct VolumeView: UIViewRepresentable {
     func makeUIView(context: Context) -> MPVolumeView {
         let v = MPVolumeView(frame: .zero)
         v.showsRouteButton = false
