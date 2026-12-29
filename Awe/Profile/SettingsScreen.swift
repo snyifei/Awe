@@ -11,6 +11,7 @@ struct SettingsScreen: View {
     @State private var cache: Int?
     @AppStorage(Appearance.key) private var appearance = 0
     @AppStorage("play.autonext") private var autoNext = false
+    @State private var minLikesDraft = ""
 
     var body: some View {
         Form {
@@ -31,12 +32,25 @@ struct SettingsScreen: View {
                             Resume.clear()
                             Task { await router.recommended.renew() }
                         }
-                    Stepper(value: Bindable(BlockedKeywords.shared).minLikes, in: 0...100000, step: 1000) {
-                        LabeledContent("低赞过滤", value: BlockedKeywords.shared.minLikes == 0 ? "关闭" : "低于 \(BlockedKeywords.shared.minLikes) 赞屏蔽")
+                    HStack {
+                        Text("低赞过滤")
+                        Spacer()
+                        TextField("0 关闭", text: $minLikesDraft)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 120)
+                            .onSubmit {
+                                BlockedKeywords.shared.minLikes = max(0, Int(minLikesDraft) ?? 0)
+                                minLikesDraft = BlockedKeywords.shared.minLikes == 0 ? "" : "\(BlockedKeywords.shared.minLikes)"
+                                Resume.clear()
+                                Task { await router.recommended.renew() }
+                            }
+                        Text("赞以下屏蔽").foregroundStyle(.secondary)
                     }
-                    .onChange(of: BlockedKeywords.shared.minLikes) { _, _ in
-                        Resume.clear()
-                        Task { await router.recommended.renew() }
+                    .onAppear {
+                        if minLikesDraft.isEmpty && BlockedKeywords.shared.minLikes > 0 {
+                            minLikesDraft = "\(BlockedKeywords.shared.minLikes)"
+                        }
                     }
                     Toggle("自动连播", isOn: $autoNext).tint(.green)
                     Toggle("隐藏消息未读角标", isOn: Bindable(router).hidesBadge).tint(.green)
