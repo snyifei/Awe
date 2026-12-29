@@ -168,8 +168,8 @@ public final class PlayerPool {
     }
 
     private func configure(_ p: AVPlayer) {
-        // 等缓冲再播，变速时才不会一帧一帧地卡（不自动等的话 2 倍下喂不上数据就卡）
-        p.automaticallyWaitsToMinimizeStalling = true
+        // 刷到就播：不等缓冲攒够，有数据就出画面
+        p.automaticallyWaitsToMinimizeStalling = false
         p.actionAtItemEnd = .none
         // 声音在播放器里自己出，投屏只给画面会没声音
         p.allowsExternalPlayback = false
@@ -296,7 +296,7 @@ public final class PlayerPool {
             asset = DYStream.asset(for: post.raw, remote: url)
         }
         let item = AVPlayerItem(asset: asset)
-        item.preferredForwardBufferDuration = 8
+        item.preferredForwardBufferDuration = 3
         // 变速保音高，用偏语音、低失真的算法（.spectral 在 1.5/2 倍会发飘）。只设一次，别跟着 rate 改——改算法也会停 timebase
         item.audioTimePitchAlgorithm = .timeDomain
         return item
@@ -510,8 +510,6 @@ public final class PlayerPool {
 
     private func start(_ s: Slot) {
         s.player.isMuted = SoundTrack.muted
-        // 声音归谁出还没定，定下来会再来一次
-        guard s.settling == nil else { return }
         DispatchQueue.global(qos: .userInitiated).async { AudioSession.activate() }
         s.player.defaultRate = effectiveRate
         if s.leads || isAway, s.sound != nil {
