@@ -321,6 +321,8 @@ struct WatchScreen: View {
             }
         }
         .immersive()
+        // 直板机顶部没有工具栏按钮，导航栏留着只会在画面上方压一条灰色横条
+        .toolbar(hasStrip ? .visible : .hidden, for: .navigationBar)
         .navigationBarBackButtonHidden()
         .navigationBarTitleDisplayMode(.inline)
         .onGeometryChange(for: Bool.self) { Self.isStrip(max($0.safeAreaInsets.leading, $0.safeAreaInsets.trailing)) } action: { hasStrip = $0; showsTools = false }
