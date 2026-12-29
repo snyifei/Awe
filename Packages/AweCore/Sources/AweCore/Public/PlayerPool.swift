@@ -85,6 +85,7 @@ public final class PlayerPool {
     @ObservationIgnored private var positions: [String: Double] = [:]
     @ObservationIgnored private var ticker: (AVPlayer, Any)?
     @ObservationIgnored private var status: NSKeyValueObservation?
+    @ObservationIgnored private var volumeWatch: NSKeyValueObservation?
     @ObservationIgnored private var switching: Task<Void, Never>?
     @ObservationIgnored private var stalled: Task<Void, Never>?
     /// 流里的直播：同时只连当前这一间
@@ -149,6 +150,14 @@ public final class PlayerPool {
 
     public init() {
         for s in slots { configure(s.player) }
+        // 静音中按音量键（加或减）就开启声音，不用点左下角喇叭
+        volumeWatch = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new]) { [weak self] _, change in
+            guard change.newValue != nil else { return }
+            Task { @MainActor in
+                guard let self, SoundTrack.muted else { return }
+                self.toggleMute()
+            }
+        }
         #if DEBUG
         SoundTrack.log = { DYLiveModel.log("DDSOUND " + $0) }
         #endif
