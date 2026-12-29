@@ -17,14 +17,14 @@ struct CornerButtons: View {
 
     @State private var frame = CGRect.zero
 
-    static let size = CGSize(width: 50, height: 138)
+    static let size = CGSize(width: 50, height: 150)
 
     var body: some View {
         VStack(spacing: 0) {
             Image(systemName: isOpen ? "xmark" : "slider.horizontal.3")
                 .contentTransition(.symbolEffect(.replace))
                 .overlay(alignment: .topTrailing) { if !isOpen, Updater.shared.hasNews { NewsDot().offset(x: 3, y: -4) } }
-                .frame(width: Self.size.width, height: Self.size.height / 3).contentShape(.rect)
+                .frame(width: Self.size.width, height: 46).contentShape(.rect)
                 // 手指由 BarPress 接，和侧栏里那颗一样：点一下展开，按住往上滑松手选中
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("watch")) } action: { frame = $0; register() }
                 // 从别的页面回来时位置没变，上面那句不会再来，要自己重新登记
@@ -41,7 +41,7 @@ struct CornerButtons: View {
                                 .padding(.horizontal, 4).frame(minWidth: 16, minHeight: 16).background(Color.brand, in: .capsule).fixedSize().offset(x: 13, y: -11)
                         }
                     }
-                    .frame(width: Self.size.width, height: Self.size.height / 3).contentShape(.rect)
+                    .frame(width: Self.size.width, height: 46).contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(title)
@@ -50,11 +50,12 @@ struct CornerButtons: View {
                     .overlay(alignment: .bottom) {
                         if commentCount > 0 { Text(commentCount.short).font(.system(size: 10, weight: .semibold)).monospacedDigit().offset(y: 15) }
                     }
-                .frame(width: Self.size.width, height: Self.size.height / 3).contentShape(.rect)
+                .frame(width: Self.size.width, height: 46).contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("评论")
         }
+        .padding(.bottom, 12)
         .font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
         .animation(.smooth(duration: 0.2), value: isOpen)
         .glassEffect(.regular, in: .capsule)

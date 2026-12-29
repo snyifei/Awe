@@ -170,6 +170,9 @@ public final class PlayerPool {
     }
 
     private func configure(_ p: AVPlayer) {
+        // 静音靠音量归零，不用 isMuted：isMuted 开播的视频音轨可能不加载，解除静音后当前这条还是没声
+        p.isMuted = false
+        p.volume = SoundTrack.muted ? 0 : 1
         // 刷到就播：不等缓冲攒够，有数据就出画面
         p.automaticallyWaitsToMinimizeStalling = false
         p.actionAtItemEnd = .none
@@ -507,7 +510,7 @@ public final class PlayerPool {
     public func toggleMute() {
         SoundTrack.setMuted(!SoundTrack.muted)
         clock.isMuted = SoundTrack.muted
-        for s in slots { s.player.isMuted = SoundTrack.muted }
+        for s in slots { s.player.isMuted = false; s.player.volume = SoundTrack.muted ? 0 : 1 }
         // 第一个视频静音时声音通道可能没真正起来，出声时重启当前这条
         if !SoundTrack.muted, let s = slot(currentID), s.sound != nil, !userPaused {
             lead(s, from: clock.time)
@@ -516,7 +519,8 @@ public final class PlayerPool {
     }
 
     private func start(_ s: Slot) {
-        s.player.isMuted = SoundTrack.muted
+        s.player.isMuted = false
+        s.player.volume = SoundTrack.muted ? 0 : 1
         DispatchQueue.global(qos: .userInitiated).async { AudioSession.activate() }
         s.player.defaultRate = effectiveRate
         if s.leads || isAway, s.sound != nil {
@@ -702,7 +706,8 @@ public final class PlayerPool {
         switching = Task { [weak self] in
             let next = AVPlayer(playerItem: item)
             self?.configure(next)
-            next.isMuted = true
+            next.isMuted = false
+            next.volume = 0
             @MainActor func giveUp() {
                 DYVideoQuality.setOverride(before, for: id)
                 guard let self, self.currentID == id else { return }
@@ -741,7 +746,8 @@ public final class PlayerPool {
         if let (p, t) = ticker { p.removeTimeObserver(t); ticker = nil }
         if let o = s.endObserver { NotificationCenter.default.removeObserver(o); s.endObserver = nil }
         silence(s)
-        next.isMuted = SoundTrack.muted
+        next.isMuted = false
+        next.volume = SoundTrack.muted ? 0 : 1
         s.player = next
         s.sound = sound
         if let item = next.currentItem { install(item, in: s) }
