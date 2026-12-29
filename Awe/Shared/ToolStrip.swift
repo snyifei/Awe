@@ -14,6 +14,8 @@ struct ToolItem: Identifiable {
     var text: String?
     /// 角上点一颗小红点
     var hasNews = false
+    /// 关掉时划一道斜杠（弹幕）
+    var slashed = false
     let action: Action
     var id: String { title }
 }
@@ -134,7 +136,12 @@ struct ToolStrip: View {
 
     private func glyph(_ item: ToolItem, _ isTarget: Bool) -> some View {
         Group {
-            if let text = item.text { Text(text).font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4) }
+            if let text = item.text {
+                Text(text).font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4)
+                    .overlay { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(lineWidth: 1).frame(width: 21, height: 17) }
+                    .overlay { if item.slashed { Capsule().frame(width: 1.2, height: 23).rotationEffect(.degrees(52)) } }
+                    .opacity(item.slashed ? 0.55 : 1)
+            }
             else { Image(systemName: item.symbol).font(.system(size: 17, weight: .medium)) }
         }
         .overlay(alignment: .topTrailing) { if item.hasNews { NewsDot().offset(x: 3, y: -4) } }
