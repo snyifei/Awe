@@ -51,9 +51,9 @@ final class BlockedKeywords {
     func add(_ raw: String) -> Int {
         let parts = raw.split(whereSeparator: { ",，、;；\n".contains($0) })
             .map { $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "#")) }
-            .filter { !$0.isEmpty && $0.count <= 50 }
+            .filter { !$0.isEmpty }
         var known = Set(all.map { $0.lowercased() }), added = 0
-        for word in parts where all.count < 200 && known.insert(word.lowercased()).inserted {
+        for word in parts where known.insert(word.lowercased()).inserted {
             all.append(word)
             added += 1
         }
