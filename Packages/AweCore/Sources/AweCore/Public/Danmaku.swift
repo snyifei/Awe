@@ -58,7 +58,7 @@ public final class DanmakuSettings {
 
     private init() {
         let d = UserDefaults.standard
-        isOn = d.object(forKey: "danmaku") as? Bool ?? true
+        isOn = false // 强制无弹幕
         // 新键没有就从老的 density(0/1/2) 迁过来，再没有默认 4 行
         lanes = (d.object(forKey: "danmaku.lanes") as? Int) ?? (d.object(forKey: "danmaku.density") as? Int).map { [2, 4, 6][min(max($0, 0), 2)] } ?? 4
         fontSize = d.object(forKey: "danmaku.size") as? Double ?? 17

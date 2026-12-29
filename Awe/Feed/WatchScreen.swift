@@ -113,7 +113,7 @@ struct WatchScreen: View {
                         // 面板开着、正在拖进度时让画面干净
                         let hidesText = isClean || theater || docks || scrub != nil || writes || post.live != nil
                         if !hidesText, !post.isGallery {
-                            DanmakuSwitch(write: write).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6).padding(.bottom, -14).transition(.opacity)
+                            MuteSwitch(pool: model.pool).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6).padding(.bottom, -14).transition(.opacity)
                         }
                         if !hidesText, !post.words.isEmpty {
                             CaptionText(post: post, isOpen: readsAll, hit: $captionHit).id(post.id).padding(.horizontal, 6)
@@ -420,7 +420,7 @@ struct WatchScreen: View {
             if writes {
                 DanmakuBar { try await model.pool.sendDanmaku($0) } close: { withAnimation(.smooth(duration: 0.3)) { writes = false } }
             } else {
-                if !post.isGallery, post.live == nil { DanmakuSwitch(write: write).padding(.trailing, -20) }
+                if !post.isGallery, post.live == nil { MuteSwitch(pool: model.pool).padding(.trailing, -20) }
                 GlassBar(post: post, model: model, isCompact: true, locksSpeed: locksSpeed, scrub: $scrub) {}
                 step("上一条", "chevron.up", -1).disabled(model.index == 0)
                 step("下一条", "chevron.down", 1)

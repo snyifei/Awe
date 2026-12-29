@@ -10,6 +10,8 @@ public final class PlaybackClock {
     public internal(set) var time: Double = 0
     public internal(set) var duration: Double = 0
     public internal(set) var isPaused = false
+    /// 打开默认静音，左下角静音键开关
+    public internal(set) var isMuted = true
     public internal(set) var isWaiting = false
     public internal(set) var quality: Quality = .auto
     /// 正在后台准备的清晰度，备好才换上
@@ -491,11 +493,10 @@ public final class PlayerPool {
         }
     }
 
-    /// 打开时静音中：点一下画面先取消静音，不暂停
-    public var isMuted: Bool { SoundTrack.muted }
-    public func unmute() {
-        SoundTrack.setMuted(false)
-        if let s = slot(currentID) { s.player.isMuted = false }
+    public func toggleMute() {
+        SoundTrack.setMuted(!SoundTrack.muted)
+        clock.isMuted = SoundTrack.muted
+        if let s = slot(currentID) { s.player.isMuted = SoundTrack.muted }
     }
 
     private func start(_ s: Slot) {
@@ -514,10 +515,7 @@ public final class PlayerPool {
         if let timebase = s.player.currentItem?.timebase { s.sound?.follow(timebase) }
     }
 
-    public func togglePause() {
-        if SoundTrack.muted { unmute(); return }
-        userPaused ? resume() : pause()
-    }
+    public func togglePause() { userPaused ? resume() : pause() }
 
     public func pause() {
         userPaused = true

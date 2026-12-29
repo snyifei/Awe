@@ -11,7 +11,6 @@ struct SettingsScreen: View {
     @State private var cache: Int?
     @AppStorage(Appearance.key) private var appearance = 0
     @AppStorage("play.autonext") private var autoNext = false
-    @AppStorage("play.muteOnLaunch") private var muteOnLaunch = true
     @State private var minLikesDraft = ""
     @State private var maxDurationDraft = ""
 
@@ -79,7 +78,6 @@ struct SettingsScreen: View {
                             maxDurationDraft = "\(BlockedKeywords.shared.maxDuration)"
                         }
                     }
-                    Toggle("打开时静音", isOn: $muteOnLaunch).tint(.green)
                     Toggle("自动连播", isOn: $autoNext).tint(.green)
                     Toggle("隐藏消息未读角标", isOn: Bindable(router).hidesBadge).tint(.green)
                 }
@@ -101,7 +99,6 @@ struct SettingsScreen: View {
                     picker("Wi-Fi", $wifi) { QualityPreference[cellular: false] = $0 }
                     picker("蜂窝网络", $cellular) { QualityPreference[cellular: true] = $0 }
                 }
-                danmaku
                 Section("存储") {
                     LabeledContent("缓存", value: cache.map { Int64($0).formatted(.byteCount(style: .file)) } ?? "–")
                     Button("清除缓存") {
@@ -135,14 +132,6 @@ struct SettingsScreen: View {
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)
         .task { await measure() }
-    }
-
-    @ViewBuilder private var danmaku: some View {
-        @Bindable var s = DanmakuSettings.shared
-        Section {
-            Toggle("弹幕", isOn: $s.isOn.animation(.smooth)).tint(.green)
-            if s.isOn { DanmakuOptions() }
-        }
     }
 
     private func picker(_ title: String, _ value: Binding<Quality>, _ save: @escaping (Quality) -> Void) -> some View {
