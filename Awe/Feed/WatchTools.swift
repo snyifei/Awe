@@ -2,6 +2,14 @@
 import AweCore
 import SwiftUI
 
+/// 禁止误触点赞：开着时点爱心图标不点赞，详细设置里可开关，默认开
+enum LikeGuard {
+    static var isOn: Bool {
+        get { UserDefaults.standard.object(forKey: "play.noLike") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "play.noLike") }
+    }
+}
+
 /// 看视频时角上那颗按钮里的工具：搜索，和这条作品的播放设置
 struct WatchTools: View {
     let model: FeedModel
@@ -20,12 +28,11 @@ struct WatchTools: View {
 
     private var items: [ToolItem] {
         let search = ToolItem(title: "搜索", symbol: "magnifyingglass", action: .run { router.open(.search) })
-        let home = ToolItem(title: "首页", symbol: "square.grid.2x2", action: .run(router.back))
         let settings = ToolItem(title: "设置", symbol: "gearshape", action: .run { router.open(.settings) })
         let me = ToolItem(title: "我", symbol: "person", action: .run { router.open(.me) })
         // 数据流没有下拉刷新，换一批放这里
         let refresh = ToolItem(title: "刷新", symbol: "arrow.clockwise", action: .run { Task { await model.reload() } })
-        let head = isMain ? [refresh, home, me, search] : [search]
+        let head = isMain ? [refresh, me, search] : [search]
         guard let post = model.current, post.live == nil else { return head + [settings] }
 
         let tools = PostTools(post: post, model: model, client: client, router: router)
@@ -36,7 +43,8 @@ struct WatchTools: View {
         }
         // 视频的那些（听抖音、倍速、清晰度、保存、不感兴趣）挪到长按画面的轮盘里了，工具只留导航和弹幕开关
         let danmaku = ToolItem(title: DanmakuSettings.shared.isOn ? "弹幕开" : "弹幕关", symbol: "captions.bubble", text: "弹", slashed: !DanmakuSettings.shared.isOn, action: .run { DanmakuSettings.shared.isOn.toggle() })
-        return head + [danmaku, settings]
+        let noLike = ToolItem(title: LikeGuard.isOn ? "禁止点赞开" : "禁止点赞关", symbol: "heart.slash", slashed: !LikeGuard.isOn, action: .run { LikeGuard.isOn.toggle() })
+        return head + [danmaku, noLike, settings]
     }
 }
 

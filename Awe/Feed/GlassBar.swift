@@ -77,14 +77,22 @@ struct GlassBar: View {
                         .accessibilityLabel("倍速 \(model.pool.rate.speed)").accessibilityHint("恢复正常速度")
                     }
                     if post.live == nil {
-                        Button { if r.pokeLike(post, client: client, router: router) { burst(CGPoint(x: heart.midX, y: heart.minY - 14)) } } label: {
-                            Image(systemName: r.isLiked ? "heart.fill" : "heart")
-                                .font(.system(size: 22, weight: .medium))
-                                .foregroundStyle(r.isLiked ? Color.brand : .white)
-                                .contentTransition(.symbolEffect(.replace))
-                                .symbolEffect(.bounce, options: .speed(1.6), value: r.pokes)
-                                .frame(width: 48, height: 48)
-                                .contentShape(.circle)
+                        Button {
+                            // 禁止点赞开着时点爱心没反应，防误触
+                            if !LikeGuard.isOn, r.pokeLike(post, client: client, router: router) { burst(CGPoint(x: heart.midX, y: heart.minY - 14)) }
+                        } label: {
+                            VStack(spacing: 1) {
+                                Image(systemName: r.isLiked ? "heart.fill" : "heart")
+                                    .font(.system(size: 20, weight: .medium))
+                                    .foregroundStyle(r.isLiked ? Color.brand : .white)
+                                    .contentTransition(.symbolEffect(.replace))
+                                    .symbolEffect(.bounce, options: .speed(1.6), value: r.pokes)
+                                if r.likes > 0 {
+                                    Text(r.likes.short).font(.system(size: 10, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
+                                }
+                            }
+                            .frame(width: 48, height: 48)
+                            .contentShape(.circle)
                         }
                         .buttonStyle(.plain)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("watch")) } action: { heart = $0 }

@@ -382,8 +382,12 @@ struct WatchScreen: View {
             .scrollDisabled(showsPanel || writes || showsTools || isClean || isLocked)
             .onScrollPhaseChange { old, phase, at in
                 isSwiping = phase == .interacting || phase == .decelerating
-                // 已经在最前面了还往右拉：回首页
-                if old == .interacting, phase != .interacting, at.geometry.contentOffset.x < -44 { router.back() }
+                // 已经在最前面了还往右拉：展开详细设置（不再回双列首页）
+                if old == .interacting, phase != .interacting, at.geometry.contentOffset.x < -44 { showsTools = true }
+                // 已经在最后面了还往左拉：进作者主页
+                let maxX = at.geometry.contentSize.width - at.geometry.containerSize.width
+                if old == .interacting, phase != .interacting, at.geometry.contentOffset.x > maxX + 44,
+                   let post = model.current { router.open(.author(post.author)) }
             }
         } else if !model.posts.isEmpty {
             page(model, true)
