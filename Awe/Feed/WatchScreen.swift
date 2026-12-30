@@ -226,19 +226,12 @@ struct WatchScreen: View {
                           .transition(.opacity)
                   }
               }
-              // 顶部：当前频道的胶囊（居左，划动在胶囊里反馈切换）+ 搜索
+              // 顶部：当前频道的胶囊（居左，划动在胶囊里反馈切换）；搜索在更多设置里，右上角不放按钮
               if showsChannels {
                   HStack(spacing: 10) {
                       ChannelBar(isSwiping: isSwiping)
                       Spacer(minLength: 8)
                       if isWideVideo, Orientation.shared.isSlab { theaterEntry }
-                      Button { router.open(.search) } label: {
-                          Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                              .frame(width: 40, height: 40).contentShape(.circle)
-                              .glassEffect(.regular.tint(.black.opacity(0.07)), in: .circle)
-                      }
-                      .buttonStyle(.plain)
-                      .accessibilityLabel("搜索")
                   }
                   .padding(.horizontal, 14)
                   .padding(.top, safe.top + 2)
@@ -246,18 +239,6 @@ struct WatchScreen: View {
               } else if isMain, !theater {
                   StreamFlash(stream: router.stream, isSwiping: isSwiping)
                       .position(x: (width - safe.trailing + safe.leading) / 2, y: press.barY)
-                  // 单频道时频道栏藏了，搜索还得留着
-                  if !isClean, !showsPanel, !writes {
-                      Button { router.open(.search) } label: {
-                          Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                              .frame(width: 40, height: 40).contentShape(.circle)
-                              .glassEffect(.regular.tint(.black.opacity(0.07)), in: .circle)
-                      }
-                      .buttonStyle(.plain)
-                      .accessibilityLabel("搜索")
-                      .padding(.trailing, 14).padding(.top, safe.top + 2)
-                      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                  }
               }
               if !hasStrip, !isClean, !theater {
                   // 胶囊旁边放得下就和它齐平，放不下就在它上面；桌面那样立着时在上半屏的画面角上
