@@ -293,7 +293,9 @@ final class FeedCell: UICollectionViewCell {
     }
 
     private func mediaRect(_ aspect: CGFloat, in stage: CGRect) -> CGRect {
-        let size = Self.mediaSize(aspect: aspect, in: CGSize(width: stage.width + systemRight, height: stage.height), strip: systemRight, cropping: obstruction == 0)
+        // 设置「裁切画面」关掉时完全不裁，完整画面上下留黑边；开着是原版最多裁一成
+        let crops = UserDefaults.standard.object(forKey: "feed.cropsVideo") as? Bool ?? true
+        let size = Self.mediaSize(aspect: aspect, in: CGSize(width: stage.width + systemRight, height: stage.height), strip: systemRight, cropping: obstruction == 0 && crops)
         // 画面上下有留边时往上挪一点，不放正中间：上面留四成、下面留六成（给文案和玻璃条），和抖音一样
         let roomy = stage.height - size.height
         let mid = obstruction == 0 && roomy > 40 ? stage.minY + size.height / 2 + roomy * 0.4 : stage.midY

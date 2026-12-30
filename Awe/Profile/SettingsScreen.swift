@@ -11,6 +11,7 @@ struct SettingsScreen: View {
     @State private var cache: Int?
     @AppStorage(Appearance.key) private var appearance = 0
     @AppStorage("play.autonext") private var autoNext = false
+    @AppStorage("feed.cropsVideo") private var cropsVideo = true
     @State private var minLikesDraft = ""
     @State private var maxDurationDraft = ""
     // 数字键盘没有确认键：键盘上方给「完成」，失焦/离开页面也保存，不能输完返回就丢
@@ -73,6 +74,11 @@ struct SettingsScreen: View {
                             maxDurationDraft = "\(BlockedKeywords.shared.maxDuration)"
                         }
                     }
+                    Toggle("裁切画面", isOn: $cropsVideo).tint(.green)
+                        .onChange(of: cropsVideo) { _, _ in
+                            Resume.clear()
+                            Task { await router.recommended.renew() }
+                        }
                     Toggle("自动连播", isOn: $autoNext).tint(.green)
                     Toggle("隐藏消息未读角标", isOn: Bindable(router).hidesBadge).tint(.green)
                 }
