@@ -236,15 +236,6 @@ struct WatchScreen: View {
                           .onDisappear { channelMenuOpen = false }
                       Spacer(minLength: 8)
                       if isWideVideo, Orientation.shared.isSlab { theaterEntry }
-=======
-                      Button { router.open(.search) } label: {
-                          Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                              .frame(width: 40, height: 40).contentShape(.circle)
-                              .glassEffect(.regular.tint(.black.opacity(0.07)), in: .circle)
-                      }
-                      .buttonStyle(.plain)
-                      .accessibilityLabel("搜索")
->>>>>>> origin/main
                   }
                   .padding(.horizontal, 14)
                   .padding(.top, safe.top + 2)
