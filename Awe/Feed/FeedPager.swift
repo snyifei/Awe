@@ -237,11 +237,13 @@ final class FeedPagerController: UIViewController, UICollectionViewDelegate {
         collection.setContentOffset(CGPoint(x: 0, y: CGFloat(i) * laidOut.height), animated: false)
     }
 
-    private func step(_ by: Int) {
+    @discardableResult
+    private func step(_ by: Int) -> Bool {
         let i = model.index + by
-        guard model.posts.indices.contains(i), !collection.isDragging, !collection.isDecelerating else { return }
+        guard laidOut.height > 0, model.posts.indices.contains(i), !collection.isDragging, !collection.isDecelerating else { return false }
         stepping = true
         collection.setContentOffset(CGPoint(x: 0, y: CGFloat(i) * laidOut.height), animated: true)
+        return true
     }
 
     /// 当前这条放完了。开了自动播放、正看着、不在清屏/小窗里，就翻下一条；否则返回 false 让它循环
@@ -251,8 +253,7 @@ final class FeedPagerController: UIViewController, UICollectionViewDelegate {
         guard AutoPlay.on, isActive, isFront, scene == .active, !isClean else { return false }
         let next = model.index + 1
         guard model.posts.indices.contains(next) else { if model.hasMore { Task { await model.loadMore() } }; return false }
-        step(1)
-        return true
+        return step(1)
     }
 
     /// 小窗里当前这条放完：找下一条能播的视频（跳过图集、直播），在同一个播放器里换上

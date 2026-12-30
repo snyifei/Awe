@@ -49,7 +49,7 @@ public struct PostStore: Sendable {
         guard let at = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
               Date.now.timeIntervalSince(at) < 43200, let d = try? Data(contentsOf: file),
               let raw = try? JSONDecoder().decode([DYAweme].self, from: d) else { return [] }
-        return raw.map(Post.init)
+        return raw.map { Post($0) }
     }
 
     func clear() { let file = file; Self.queue.async { try? FileManager.default.removeItem(at: file) } }

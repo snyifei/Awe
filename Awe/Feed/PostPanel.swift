@@ -23,13 +23,15 @@ final class CommentsModel {
     @ObservationIgnored private var hasMore = true
     @ObservationIgnored private var replyCursor: [String: String?] = [:]
     @ObservationIgnored private let client = AweClient.shared
+    /// 面板收起后保留的滚动位置。跟着模型在同一个视频内复用，换视频时随模型一起释放
+    @ObservationIgnored var scrollPosition = ScrollPosition(idType: String.self)
 
     init(_ post: Post) { self.post = post; total = post.comments }
 
     func loadMore() async {
         guard !isLoading, hasMore else { return }
         isLoading = true
-        defer { isLoading = false; hasLoaded = true }
+        defer { isLoading = false }
         do {
             let r = try await client.comments(post, cursor)
             let seen = Set(items.map(\.id))
@@ -38,7 +40,13 @@ final class CommentsModel {
             cursor = r.page.next
             hasMore = r.page.next != nil && !r.page.items.isEmpty
             error = nil
-        } catch { self.error = error.localizedDescription }
+            hasLoaded = true
+        } catch is CancellationError {
+            // 关闭面板打断了首次加载：下次打开接着拉
+        } catch {
+            self.error = error.localizedDescription
+            hasLoaded = true
+        }
     }
 
     func shown(_ c: Comment) -> Int { closing.contains(c.id) ? 0 : replies[c.id]?.joined().count ?? 0 }
@@ -109,7 +117,7 @@ struct PostPanel: View {
     var bottomGap: CGFloat?
     @Environment(AweClient.self) private var client
     @Environment(Router.self) private var router
-    @State private var model: CommentsModel
+    @Bindable private var model: CommentsModel
     @State private var draft = Draft()
     @State private var target: (thread: Comment, reply: Comment?)?
     @State private var isSending = false
@@ -124,25 +132,30 @@ struct PostPanel: View {
         self.post = post
         self.feed = model
         self.close = close
-        _model = State(initialValue: CommentsModel(post))
+        self.model = model.comments(for: post)
     }
 
     private func openAuthor(_ a: Author) { close(); router.open(.author(a)) }
 
     var body: some View {
-        ScrollViewReader { scroll in ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                PostHeader(post: post, model: feed, strip: strip, openAuthor: openAuthor) { close(); router.open(.settings) }
-                    .padding(.horizontal, 20).padding(.bottom, 14)
-                ForEach(model.items) { c in
-                    thread(c, scroll).id(c.id)
-                        .onAppear { if c.id == model.items.last?.id { Task { await model.loadMore() } } }
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    PostHeader(post: post, model: feed, strip: strip, openAuthor: openAuthor) { close(); router.open(.settings) }
+                        .padding(.horizontal, 20).padding(.bottom, 14)
+                        .id("post-header")
+                    ForEach(model.items) { c in
+                        thread(c, scroll).id(c.id)
+                            .onAppear { if c.id == model.items.last?.id { Task { await model.loadMore() } } }
+                    }
+                    if model.isLoading { ProgressView().frame(maxWidth: .infinity).padding(24).id("post-loading") }
+                    if model.items.isEmpty, model.hasLoaded, !model.isLoading { empty.padding(.top, 20).id("post-empty") }
                 }
-                if model.isLoading { ProgressView().frame(maxWidth: .infinity).padding(24) }
-                if model.items.isEmpty, model.hasLoaded, !model.isLoading { empty.padding(.top, 20) }
+                .padding(.bottom, 8)
+                .scrollTargetLayout()
             }
-            .padding(.bottom, 8)
-        }}
+            .scrollPosition($model.scrollPosition)
+        }
         .contentMargins(.top, 28, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .all)
@@ -153,10 +166,7 @@ struct PostPanel: View {
             withAnimation(.smooth(duration: 0.25)) { strip = new }
         }
         .onAppear { client.warmUp() }
-        .task(id: post.id) {
-            if model.post.id != post.id { model = CommentsModel(post); target = nil; draft.clear(); attachment = nil }
-            await model.loadMore()
-        }
+        .task(id: ObjectIdentifier(model)) { if !model.hasLoaded { await model.loadMore() } }
         .fullScreenCover(item: $picture) { PictureViewer(url: $0.full ?? $0.thumb) }
         .hostsLogin()
     }

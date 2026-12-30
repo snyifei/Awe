@@ -70,6 +70,8 @@ struct DYAweme: Identifiable, Codable, Equatable, Sendable {
     var hashtagNames: [String]? = nil
     /// 网页推荐里的广告（is_ads / raw_ad_data）。以前直接丢，现在保留并在简介下方标「广告」，设置可关（DYFeedExtras.adKey）
     var isAd: Bool? = nil
+    /// 作者主页置顶作品（is_top）。旧缓存和普通列表没有这个字段
+    var isTop: Int? = nil
     /// 推荐流里混进来的直播间卡片（cell_room）。有值时这一页是直播，不是视频。
     var live: FeedLive? = nil
     struct FeedLive: Codable, Hashable, Sendable {
@@ -1308,6 +1310,7 @@ final class DouyinBridge: NSObject, ObservableObject, WKNavigationDelegate {
         liveVideos: liveVideoList(a),
         author: { name: (a.author && a.author.nickname) || '', avatar: a.author && first(a.author.avatar_thumb), secUid: a.author && a.author.sec_uid, uid: a.author && a.author.uid ? String(a.author.uid) : null, follow: a.author ? (a.author.follow_status || 0) : 0 },
         awemeType: a.aweme_type || 0,
+        isTop: (a.is_top === true || Number(a.is_top) === 1) ? 1 : 0,
         publishedAt: typeof a.create_time === 'number' && Number.isFinite(a.create_time) && a.create_time > 0 ? a.create_time : null,
         publicationCityCode: typeof a.city === 'string' ? a.city : Number.isSafeInteger(a.city) ? String(a.city) : null,
         publicationCountry: a.region == null ? null : typeof a.region === 'string' ? a.region : '?',

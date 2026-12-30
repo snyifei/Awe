@@ -151,24 +151,28 @@ public final class AweClient {
 
     /// 推荐。默认用 App 的推荐流，拿不到才用网页的；设置里可以直接选网页。广告直接去掉
     public func recommended() async throws -> [Post] {
+        let session = generation
         for _ in 0..<(FeedSource.current == .app ? 2 : 0) {
-            if let items = try? await HomeFeed.posts(), !items.isEmpty { return items.map(Post.init) }
+            if let items = try? await HomeFeed.posts(), !items.isEmpty { return items.map { Post($0, sessionGeneration: session) } }
             try Task.checkCancellation()
         }
         return try await wrap {
             for _ in 0..<3 {
                 let items = try await self.bridge.fetchFeed().items.filter { $0.isAd != true }
-                if !items.isEmpty { return items.map(Post.init) }
+                if !items.isEmpty { return items.map { Post($0, sessionGeneration: session) } }
             }
             return []
         }
     }
 
     public func following(_ cursor: String?) async throws -> Page<Post> {
-        try await wrap { Self.page(try await self.bridge.followFeed(cursor: cursor ?? "0")) }
+        try await page { try await bridge.followFeed(cursor: cursor ?? "0") }
     }
 
-    public func post(_ id: String) async throws -> Post { try await wrap { Post(try await self.bridge.awemeDetail(id)) } }
+    public func post(_ id: String) async throws -> Post {
+        let session = generation
+        return try await wrap { Post(try await self.bridge.awemeDetail(id), sessionGeneration: session) }
+    }
 
     /// 起播时报一次，推荐才会跟着看过的内容走。每条只报一次
     public func reportWatching(_ post: Post, previousSeen: Bool) {
@@ -283,11 +287,11 @@ public final class AweClient {
 
     public func posts(of author: Author, _ cursor: String?) async throws -> Page<Post> {
         guard let sec = author.secUid else { throw AweError.failed("作者信息加载失败") }
-        return try await wrap { Self.page(try await self.bridge.userPosts(sec, cursor: cursor ?? "0")) }
+        return try await page { try await bridge.userPosts(sec, cursor: cursor ?? "0") }
     }
 
     public func library(_ kind: Library, _ cursor: String?) async throws -> Page<Post> {
-        try await wrap { Self.page(try await self.bridge.myList(kind.kind, cursor: cursor ?? "0")) }
+        try await page { try await bridge.myList(kind.kind, cursor: cursor ?? "0") }
     }
 
     // MARK: 搜索
@@ -300,15 +304,17 @@ public final class AweClient {
 
     /// 热榜某一条的视频，不登录也能看
     public func posts(on topic: HotTopic, _ cursor: String?) async throws -> Page<Post> {
-        try await wrap { Self.page(try await self.bridge.hotVideos(topic.title, sentence: topic.sentence, offset: cursor ?? "0")) }
+        try await page { try await bridge.hotVideos(topic.title, sentence: topic.sentence, offset: cursor ?? "0") }
     }
 
     /// 同城：某个城市的作品，一直往下都有新的。不用登录，也不带账号
-    public func nearby(_ city: City) async throws -> [Post] { try await wrap { try await NearbyFeed.posts(city: city.code).map(Post.init) } }
+    public func nearby(_ city: City) async throws -> [Post] {
+        try await wrap { try await NearbyFeed.posts(city: city.code).map { Post($0) } }
+    }
 
     /// 猜你想看：图文笔记，一直往下都有新的。不用登录，也不带账号
     public func notes(_ cursor: String?) async throws -> Page<Post> {
-        try await wrap { Page(try await FallFeed.notes().map(Post.init), "more", true) }
+        try await wrap { Page(try await FallFeed.notes().map { Post($0) }, "more", true) }
     }
 
     public func guesses() async -> [Guess] { await bridge.guesses().map { Guess(word: $0.word, isHot: $0.hot) } }
@@ -316,7 +322,7 @@ public final class AweClient {
     public func suggestions(_ text: String) async -> [String] { await bridge.suggest(text).map(\.word) }
 
     public func searchPosts(_ text: String, _ cursor: String?) async throws -> Page<Post> {
-        try await wrap { Self.page(try await self.bridge.search(text, offset: cursor ?? "0")) }
+        try await page { try await bridge.search(text, offset: cursor ?? "0") }
     }
 
     public func searchUsers(_ text: String, _ cursor: String?) async throws -> Page<Author> {
@@ -352,6 +358,13 @@ public final class AweClient {
     public func followedLiveRooms() async -> [LiveRoom] {
         guard session == .signedIn else { return [] }
         return ((try? await bridge.fetchFollowLive()) ?? []).map(LiveRoom.init)
+    }
+
+    /// 用户主页的直播状态；正在直播时返回可进入的直播间
+    public func liveRoom(of author: Author) async -> LiveRoom? {
+        guard let sec = author.secUid, !sec.isEmpty else { return nil }
+        guard let room = await DYLiveStatus.room(sec: sec) else { return nil }
+        return LiveRoom(room)
     }
 
     /// 关注列表里的房间只有封面没有播放地址，点开时再取
@@ -410,8 +423,10 @@ public final class AweClient {
 
     // MARK: 私有
 
-    private static func page(_ r: (items: [DYAweme], cursor: String, hasMore: Bool)) -> Page<Post> {
-        Page(r.items.map(Post.init), r.cursor, r.hasMore)
+    private func page(_ fetch: () async throws -> (items: [DYAweme], cursor: String, hasMore: Bool)) async throws -> Page<Post> {
+        let session = generation
+        let result = try await wrap(fetch)
+        return Page(result.items.map { Post($0, sessionGeneration: session) }, result.cursor, result.hasMore)
     }
 
     private func requireLogin() throws { if session != .signedIn { throw AweError.needsLogin } }

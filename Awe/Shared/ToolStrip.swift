@@ -80,7 +80,11 @@ struct ToolStrip: View {
     @State private var menu: String?
 
     private static let width: CGFloat = 48
-    private var cellHeight: CGFloat { min(46, (room - Self.drop - 14) / CGFloat(max(items.count, 1))) }
+    private var cellHeight: CGFloat {
+        // 首次布局时按钮的位置还没量到，可用高度可能是零。
+        guard !items.isEmpty, room > Self.drop + 14 else { return 0 }
+        return min(46, (room - Self.drop - 14) / CGFloat(items.count))
+    }
     /// 从按钮中心到第一格上沿
     private static let drop: CGFloat = 36
     private var height: CGFloat { CGFloat(items.count) * cellHeight + 2 }
@@ -161,6 +165,7 @@ struct ToolStrip: View {
 
     /// 只看高低，左右偏一点没关系。还在按钮上，或者滑出头了，就是没选
     private func pointed(by t: CGSize) -> Int? {
+        guard cellHeight > 0 else { return nil }
         // 往上展开时，最上面那格离按钮最远
         let y = opensUp ? height + t.height + Self.drop : t.height - Self.drop
         guard y > (opensUp ? -24 : -8), y < height + (opensUp ? 8 : 24), abs(t.width) < 110 else { return nil }

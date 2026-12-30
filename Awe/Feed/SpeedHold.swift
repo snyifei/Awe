@@ -71,7 +71,7 @@ struct SpeedHold: UIGestureRecognizerRepresentable {
             }
         case .ended, .cancelled, .failed:
             switch c.mode {
-            case .wheel: wheel.ended()
+            case .wheel: wheel.ended(g.state == .ended)
             case .speed:
                 if g.state == .ended, locks, let b = pool.boost { pool.rate = b }
                 pool.boost = nil
@@ -89,7 +89,7 @@ struct SpeedHold: UIGestureRecognizerRepresentable {
 struct WheelHold {
     var began: (CGPoint) -> Void = { _ in }
     var moved: (CGPoint) -> Void = { _ in }
-    var ended: () -> Void = {}
+    var ended: (_ committed: Bool) -> Void = { _ in }
 }
 
 /// 胶囊倍速：档位设置里可填（逗号分隔，最多 5 个），默认 1.5 / 2 / 3；范围可选全局或单个视频

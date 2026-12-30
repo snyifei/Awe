@@ -85,9 +85,13 @@ final class Router {
         case .live: live
         }
     }
-    var path: [Route] { didSet { if oldValue.first == .feed, path.isEmpty { left = stream } } }
+    var path: [Route] { didSet { if oldValue.first == .feed, path.isEmpty { lastStream = stream } } }
     /// 从哪条流回到首页的，首页底下那颗胶囊回得去
-    private(set) var left: Stream?
+    private var lastStream: Stream?
+    var left: Stream? {
+        guard let lastStream, StreamOrder.shared.shown.contains(lastStream) else { return nil }
+        return lastStream
+    }
     /// 这次是从胶囊放大出来的，不是从卡片
     private(set) var fromPill = false
     func resume() {
