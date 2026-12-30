@@ -13,6 +13,9 @@ struct SettingsScreen: View {
     @AppStorage("play.autonext") private var autoNext = false
     @State private var minLikesDraft = ""
     @State private var maxDurationDraft = ""
+    // 数字键盘没有确认键：键盘上方给「完成」，失焦/离开页面也保存，不能输完返回就丢
+    private enum NumberField { case minLikes, maxDuration }
+    @FocusState private var focusedField: NumberField?
 
     var body: some View {
         Form {
@@ -40,12 +43,8 @@ struct SettingsScreen: View {
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .frame(maxWidth: 120)
-                            .onSubmit {
-                                BlockedKeywords.shared.minLikes = max(0, Int(minLikesDraft) ?? 0)
-                                minLikesDraft = BlockedKeywords.shared.minLikes == 0 ? "" : "\(BlockedKeywords.shared.minLikes)"
-                                Resume.clear()
-                                Task { await router.recommended.renew() }
-                            }
+                            .focused($focusedField, equals: .minLikes)
+                            .onSubmit { commitMinLikes() }
                         Text("赞以下屏蔽").foregroundStyle(.secondary)
                     }
                     .onAppear {
@@ -65,12 +64,8 @@ struct SettingsScreen: View {
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .frame(maxWidth: 120)
-                            .onSubmit {
-                                BlockedKeywords.shared.maxDuration = max(0, Int(maxDurationDraft) ?? 0)
-                                maxDurationDraft = BlockedKeywords.shared.maxDuration == 0 ? "" : "\(BlockedKeywords.shared.maxDuration)"
-                                Resume.clear()
-                                Task { await router.recommended.renew() }
-                            }
+                            .focused($focusedField, equals: .maxDuration)
+                            .onSubmit { commitMaxDuration() }
                         Text("秒以上屏蔽").foregroundStyle(.secondary)
                     }
                     .onAppear {
@@ -131,7 +126,38 @@ struct SettingsScreen: View {
         }
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("完成") { commitNumbers(); focusedField = nil }
+            }
+        }
+        .onChange(of: focusedField) { old, _ in
+            if old == .minLikes { commitMinLikes() }
+            if old == .maxDuration { commitMaxDuration() }
+        }
+        .onDisappear { commitNumbers() }
         .task { await measure() }
+    }
+
+    private func commitNumbers() { commitMinLikes(); commitMaxDuration() }
+
+    private func commitMinLikes() {
+        let value = max(0, Int(minLikesDraft) ?? 0)
+        guard value != BlockedKeywords.shared.minLikes else { return }
+        BlockedKeywords.shared.minLikes = value
+        minLikesDraft = value == 0 ? "" : "\(value)"
+        Resume.clear()
+        Task { await router.recommended.renew() }
+    }
+
+    private func commitMaxDuration() {
+        let value = max(0, Int(maxDurationDraft) ?? 0)
+        guard value != BlockedKeywords.shared.maxDuration else { return }
+        BlockedKeywords.shared.maxDuration = value
+        maxDurationDraft = value == 0 ? "" : "\(value)"
+        Resume.clear()
+        Task { await router.recommended.renew() }
     }
 
     private func picker(_ title: String, _ value: Binding<Quality>, _ save: @escaping (Quality) -> Void) -> some View {
