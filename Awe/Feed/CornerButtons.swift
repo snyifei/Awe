@@ -48,7 +48,7 @@ struct CornerButtons: View {
             Button(action: comment) {
                 Image(systemName: "text.bubble")
                     .overlay(alignment: .bottom) {
-                        if commentCount > 0 { Text(commentCount.short).font(.system(size: 10, weight: .semibold)).monospacedDigit().offset(y: 15) }
+                        if commentCount > 0 { Text(commentCount.short).font(.system(size: 10, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize().offset(y: 15) }
                     }
                 .frame(width: Self.size.width, height: 46).contentShape(.rect)
             }
