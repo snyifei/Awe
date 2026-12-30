@@ -247,6 +247,7 @@ struct WatchScreen: View {
                   CornerButtons(press: press, isOpen: isToolsUp, title: isMain ? "消息" : "返回", symbol: isMain ? "at" : "chevron.backward",
                                 badge: isMain ? router.allUnread : 0, commentCount: model.current.map { Reactions.of($0).comments } ?? 0,
                                 comment: { if let post = model.current { opened(post) } },
+                                rate: model.pool.rate, speed: { model.pool.rate = CapsuleSpeed.next(after: model.pool.rate) },
                                 isShown: sheetHeight <= 40 && !writes && scrub == nil) { isMain ? router.open(.messages) : router.back() }
                       .position(x: width - (isBeside ? 20 : 12) - CornerButtons.size.width / 2, y: bottom - CornerButtons.size.height / 2)
               }
@@ -349,7 +350,11 @@ struct WatchScreen: View {
             showsPanel = false; showsTools = false; writes = false; readsAll = false; scrub = nil; isClean = false
         }
         .onChange(of: isFront) { _, front in if !front { showsPanel = false; showsTools = false; writes = false } }
-        .onChange(of: model.current?.id) { writes = false; readsAll = false; showsTools = false; isZoomed = false }
+        .onChange(of: model.current?.id) {
+            writes = false; readsAll = false; showsTools = false; isZoomed = false
+            // 倍速范围选了单个视频：换一条恢复正常速度
+            if CapsuleSpeed.perVideo { model.pool.rate = 1 }
+        }
         .onChange(of: showsPanel) { _, on in if on { showsTools = false } else { closePanel() } }
     }
 

@@ -13,6 +13,8 @@ struct SettingsScreen: View {
     @AppStorage("play.autonext") private var autoNext = false
     @AppStorage("feed.cropsVideo") private var cropsVideo = true
     @AppStorage("play.wheelSpeed") private var wheelSpeed = 1.5
+    @AppStorage("play.capsuleSpeeds") private var capsuleSpeeds = "1.5,2,3"
+    @AppStorage("play.speedPerVideo") private var speedPerVideo = false
     @State private var minLikesDraft = ""
     @State private var maxDurationDraft = ""
     // 数字键盘没有确认键：键盘上方给「完成」，失焦/离开页面也保存，不能输完返回就丢
@@ -84,6 +86,17 @@ struct SettingsScreen: View {
                         Text("1.5×").tag(1.5)
                         Text("2×").tag(2.0)
                         Text("3×").tag(3.0)
+                    }
+                    HStack {
+                        Text("胶囊倍速档位")
+                        Spacer()
+                        TextField("1.5,2,3", text: $capsuleSpeeds)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 150)
+                    }
+                    Picker("倍速范围", selection: $speedPerVideo) {
+                        Text("全局").tag(false)
+                        Text("单个视频").tag(true)
                     }
                     Toggle("自动连播", isOn: $autoNext).tint(.green)
                     Toggle("隐藏消息未读角标", isOn: Bindable(router).hidesBadge).tint(.green)

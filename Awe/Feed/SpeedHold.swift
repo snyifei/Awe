@@ -3,7 +3,7 @@ import AweCore
 import SwiftUI
 
 /// 看视频时长按画面：两边是倍速，中间出轮盘。
-/// - 左右各 30%：按住 2 倍，左右滑换挡，往下滑锁定，松手后保持这个速度。
+/// - 左右各 30%：按住 1.5 倍，左右滑换挡，往下滑锁定，松手后保持这个速度。
 /// - 中间 40%：按住冒出轮盘，往一个方向滑高亮那颗，松手执行；松在中间就收起。
 /// 识别器装在整个画面外层，压在文案或玻璃条上也算。
 struct SpeedHold: UIGestureRecognizerRepresentable {
@@ -49,7 +49,7 @@ struct SpeedHold: UIGestureRecognizerRepresentable {
                 c.mode = .speed
                 c.origin = at
                 locks = false
-                pool.boost = 2
+                pool.boost = 1.5
                 // 暂停着长按：直接用倍速放起来，松手后接着放
                 if pool.clock.isPaused { pool.resume() }
                 // 开始的那下震动交给 SwiftUI 的 sensoryFeedback（更稳），这里只把后面锁定/松手的发生器预热好
@@ -65,7 +65,7 @@ struct SpeedHold: UIGestureRecognizerRepresentable {
                 // 往下锁的时候手会歪，挡位不再跟着变
                 guard !down else { return }
                 let steps = Float(((at.x - c.origin.x) / Self.gear).rounded(.towardZero))
-                let speed = min(max(2 + steps * 0.25, Self.range.lowerBound), Self.range.upperBound)
+                let speed = min(max(1.5 + steps * 0.25, Self.range.lowerBound), Self.range.upperBound)
                 if speed != pool.boost { pool.boost = speed; c.tick.selectionChanged(); c.tick.prepare() }
             case .none: break
             }
@@ -90,6 +90,26 @@ struct WheelHold {
     var began: (CGPoint) -> Void = { _ in }
     var moved: (CGPoint) -> Void = { _ in }
     var ended: () -> Void = {}
+}
+
+/// 胶囊倍速：档位设置里可填（逗号分隔，最多 5 个），默认 1.5 / 2 / 3；范围可选全局或单个视频
+enum CapsuleSpeed {
+    static var gears: [Float] {
+        let raw = UserDefaults.standard.string(forKey: "play.capsuleSpeeds") ?? "1.5,2,3"
+        var out: [Float] = []
+        for part in raw.split(whereSeparator: { ",，、 ".contains($0) }) {
+            if let v = Float(part), v > 0, v != 1, !out.contains(v) { out.append(v) }
+            if out.count == 5 { break }
+        }
+        return out.isEmpty ? [1.5, 2, 3] : out
+    }
+    static var perVideo: Bool { UserDefaults.standard.bool(forKey: "play.speedPerVideo") }
+    /// 正常 -> 各档位 -> 正常，依次切换
+    static func next(after rate: Float) -> Float {
+        let cycle = [Float(1)] + gears
+        let i = cycle.firstIndex { abs($0 - rate) < 0.01 } ?? -1
+        return cycle[(i + 1) % cycle.count]
+    }
 }
 
 extension Float {

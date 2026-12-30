@@ -11,13 +11,15 @@ struct CornerButtons: View {
     var badge = 0
     var commentCount = 0
     var comment: () -> Void = {}
+    var rate: Float = 1
+    var speed: () -> Void = {}
     /// 评论盖着、正在写弹幕的时候藏起来，也不收手指
     var isShown = true
     let action: () -> Void
 
     @State private var frame = CGRect.zero
 
-    static let size = CGSize(width: 50, height: 150)
+    static let size = CGSize(width: 50, height: 196)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,6 +35,15 @@ struct CornerButtons: View {
                 .onChange(of: isShown) { register() }
                 .accessibilityElement().accessibilityAddTraits(.isButton)
                 .accessibilityLabel(isOpen ? "收起工具" : "工具").accessibilityAction { press.tap() }
+            Button(action: speed) {
+                Image(systemName: "forward.fill")
+                    .overlay(alignment: .bottom) {
+                        if rate != 1 { Text(rate.speed).font(.system(size: 10, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize().offset(y: 15) }
+                    }
+                    .frame(width: Self.size.width, height: 46).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("倍速")
             Button(action: action) {
                 Image(systemName: symbol)
                     .overlay(alignment: .topTrailing) {
