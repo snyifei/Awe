@@ -471,14 +471,23 @@ struct WatchScreen: View {
 
     // MARK: 轮盘
 
-    /// 轮盘上的四颗：清晰度（点一下切下一档）、听抖音、保存、不感兴趣
+    /// 长按轮盘倍速的档位，设置里可调（1.5 / 2 / 3），默认 1.5
+    private var wheelSpeed: Float {
+        let v = UserDefaults.standard.double(forKey: "play.wheelSpeed")
+        return v > 0 ? Float(v) : 1.5
+    }
+
+    /// 轮盘上的四颗：清晰度（点一下切下一档）、倍速、保存、不感兴趣
     private func wheelPetals(_ post: Post) -> [WheelPetal] {
         let tools = PostTools(post: post, model: model, client: client, router: router)
         let q = model.pool.clock.pendingQuality ?? model.pool.clock.quality
         return [
             // 清晰度松手后单独弹档位（见 wheelEnded），这里不直接动作
             WheelPetal(icon: "sparkles.tv", title: "清晰度", value: q.title, run: {}),
-            WheelPetal(icon: "headphones", title: "听抖音") { isMain ? router.listen(router.stream) : router.listen(model) },
+            // 倍速：松手切到设置里的档位并保持，再选一次恢复正常速度
+            WheelPetal(icon: "gauge.with.dots.needle.67percent", title: "倍速", value: wheelSpeed.speed) {
+                model.pool.rate = model.pool.rate == wheelSpeed ? 1 : wheelSpeed
+            },
             WheelPetal(icon: "square.and.arrow.down", title: "保存", run: tools.save),
             WheelPetal(icon: "hand.thumbsdown", title: "不感兴趣", run: tools.dislike),
         ]
