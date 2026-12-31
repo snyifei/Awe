@@ -40,6 +40,7 @@ struct CornerButtons: View {
                     .overlay(alignment: .bottom) {
                         if rate != 1 { Text(rate.speed).font(.system(size: 10, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize().offset(y: 15) }
                     }
+                    .offset(y: rate != 1 ? -7 : 0)
                     .frame(width: Self.size.width, height: 46).contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -61,6 +62,7 @@ struct CornerButtons: View {
                     .overlay(alignment: .bottom) {
                         if commentCount > 0 { Text(commentCount.short).font(.system(size: 10, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize().offset(y: 15) }
                     }
+                    .offset(y: commentCount > 0 ? -7 : 0)
                 .frame(width: Self.size.width, height: 46).contentShape(.rect)
             }
             .buttonStyle(.plain)
