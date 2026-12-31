@@ -362,6 +362,9 @@ struct WatchScreen: View {
             if CapsuleSpeed.perVideo { model.pool.rate = 1 }
         }
         .onChange(of: showsPanel) { _, on in if on { showsTools = false } else { closePanel() } }
+        // 横滑被面板/工具/清屏打断时滚动阶段可能停在减速，底栏会一直藏着；这些状态一变就复位
+        .onChange(of: [showsPanel, writes, showsTools, isClean]) { _, _ in isSwiping = false }
+        .onChange(of: router.stream) { _, _ in isSwiping = false }
     }
 
     /// 菜单展开时才观察播放和互动变化。键盘、辅助功能也能触发这些操作。
