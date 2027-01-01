@@ -191,7 +191,7 @@ final class FeedCell: UICollectionViewCell {
             zoomer.transform = CGAffineTransform(translationX: shift.x, y: shift.y).scaledBy(x: scale, y: scale)
         case .ended, .cancelled, .failed:
             // 清屏里、没放大时往里捏一下 → 退出清屏（和左下角 ✕ 一样）
-            if stays, from.scale <= 1.01, g.state == .ended, g.scale < 0.82 {
+            if stays, g.state == .ended, g.scale < 0.9, scale <= 1.05 {
                 scale = 1; shift = .zero
                 UIView.animate(springDuration: 0.4, bounce: 0.1, options: [.allowUserInteraction, .beginFromCurrentState]) { self.zoomer.transform = .identity }
                 drag.isEnabled = false
@@ -308,6 +308,6 @@ final class FeedCell: UICollectionViewCell {
 extension FeedCell: UIGestureRecognizerDelegate {
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         // 往外放大、已放大后继续调、或清屏里往里捏（退出清屏）才接；普通状态往里捏是系统的「缩回首页」，不抢
-        (g as? UIPinchGestureRecognizer).map { $0.scale > 1 || drag.isEnabled || (isClean && $0.scale < 1) } ?? true
+        (g as? UIPinchGestureRecognizer).map { $0.scale > 1 || drag.isEnabled || isClean } ?? true
     }
 }
