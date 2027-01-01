@@ -205,6 +205,8 @@ public final class PlayerPool {
 
     /// 翻到了这一条。已经备好时只是一次 play()，滚动途中调用也不会掉帧。
     public func focus(_ post: Post) {
+        // 每条新视频都确保音频会话激活，音量键监听才收得到变化（首次打开也一样）
+        AudioSession.activate()
         guard currentID != post.id else { return }
         let previous = currentID
         leave(previous)
