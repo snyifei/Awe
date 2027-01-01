@@ -69,6 +69,7 @@ final class Router {
     var stream = StreamOrder.shared.first
     /// 搜索页的词和笔记，进进出出都留着，要换由用户点
     var guesses: [Guess] = []
+    var guessesFor: String?
     let notes = Paged<Post>(PostStore.notes.load()) { try await AweClient.shared.notes($0) }
     @ObservationIgnored private var hasStocked = false
     /// 给下次打开备一批新的，到时候直接就有，又不和这次重样

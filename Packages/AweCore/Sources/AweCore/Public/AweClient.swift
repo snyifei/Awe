@@ -317,7 +317,7 @@ public final class AweClient {
         try await wrap { Page(try await FallFeed.notes().map { Post($0) }, "more", true) }
     }
 
-    public func guesses() async -> [Guess] { await bridge.guesses().map { Guess(word: $0.word, isHot: $0.hot) } }
+    public func guesses(from awemeID: String? = nil) async -> [Guess] { await bridge.guesses(from: awemeID).map { Guess(word: $0.word, isHot: $0.hot) } }
 
     public func suggestions(_ text: String) async -> [String] { await bridge.suggest(text).map(\.word) }
 

@@ -32,6 +32,14 @@ struct SearchScreen: View {
         .safeAreaBar(edge: .top) { if hasSideStrip { field.padding(.horizontal, 16).padding(.bottom, 6) } }
         .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.trailing > 40 } action: { hasSideStrip = $0 }
         .onChange(of: text) { _, t in if t != submitted { submitted = nil } }
+        .task {
+            // 猜你想搜按当前视频来，和原版一样；换了视频就换一批
+            let id = router.model(router.stream).current?.id
+            if router.guessesFor != id {
+                let g = await client.guesses(from: id)
+                if !g.isEmpty { router.guesses = g; router.guessesFor = id }
+            }
+        }
         .task(id: text) {
             guard !text.isEmpty, submitted == nil else { hints = []; return }
             try? await Task.sleep(for: .milliseconds(250))

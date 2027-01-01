@@ -231,8 +231,8 @@ extension DouyinBridge {
     }
 
     /// 猜你想搜
-    func guesses() async -> [DYGuess] {
-        guard let d = try? await call(Self.guessJS, args: [:], attempts: 1) else { return [] }
+    func guesses(from awemeID: String? = nil) async -> [DYGuess] {
+        guard let d = try? await call(Self.guessJS, args: ["gid": awemeID ?? ""], attempts: 1) else { return [] }
         return (try? JSONDecoder().decode([DYGuess].self, from: d)) ?? []
     }
 
@@ -777,7 +777,7 @@ extension DouyinBridge {
     """#
 
     static let guessJS = #"""
-    const r = await req('GET', '/aweme/v1/web/api/suggest_words/?' + q({ count: '40', business_id: '30068', from_group_id: '', rsp_source: '' }));
+    const r = await req('GET', '/aweme/v1/web/api/suggest_words/?' + q({ count: '40', business_id: '30068', from_group_id: gid, rsp_source: '' }));
     const d = parse(r.t) || {}, seen = new Set(), out = [];
     for (const g of (d.data || [])) for (const w of (g.words || [])) {
       if (!w || !w.word || seen.has(w.word)) continue;
