@@ -36,7 +36,7 @@ struct CornerButtons: View {
                 .accessibilityElement().accessibilityAddTraits(.isButton)
                 .accessibilityLabel(isOpen ? "收起工具" : "工具").accessibilityAction { press.tap() }
             Button(action: speed) {
-                Image(systemName: "forward.fill")
+                Image(systemName: "forward.fill").font(.system(size: 15, weight: .medium))
                     .overlay(alignment: .bottom) {
                         if rate != 1 { Text(rate.speed).font(.system(size: 10, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize().offset(y: 15) }
                     }
