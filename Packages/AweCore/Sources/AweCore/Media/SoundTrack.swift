@@ -233,7 +233,7 @@ final class SoundTrack: @unchecked Sendable {
     private func begin(_ timebase: CMTimebase, _ rate: Float) -> Bool {
         let out = Self.out
         // 上一段的尾巴淡完了才能清
-        guard out.start(), out.isSilent else { return false }
+        guard out.start(), out.isSilent || !Self.muted else { return false } // 已按音量键取消静音时 fade 目标是 1，不能等它静默才起声
         var time = CMTimebaseGetTime(timebase).seconds
         guard prime(time) else { return false }
         out.flush()
