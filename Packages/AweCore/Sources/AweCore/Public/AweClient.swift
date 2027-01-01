@@ -198,6 +198,11 @@ public final class AweClient {
     }
 
     public func notInterested(_ post: Post) async throws { try await act("不感兴趣") { try await self.bridge.dislike(post.id) } }
+    /// 真拉黑作者（抖音接口）
+    public func block(_ author: Author) async throws {
+        let r = try await bridge.blockUser(uid: author.uid ?? "", secUid: author.secUid ?? "", block: true)
+        if case .failed(let m) = r { throw DYError.blocked(m) }
+    }
 
     public func setFollowed(_ author: Author, _ on: Bool) async throws {
         try requireLogin()

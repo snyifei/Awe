@@ -66,6 +66,13 @@ struct PostTools {
         }
     }
 
+    func blockAuthor() {
+        guard client.session == .signedIn else { router.showsLogin = true; return }
+        let author = post.author
+        model.remove(post)
+        Task { do { try await client.block(author); router.say("已拉黑 \(author.name)") } catch { router.handle(error) } }
+    }
+
     func dislike() {
         guard client.session == .signedIn else { router.showsLogin = true; return }
         model.remove(post)

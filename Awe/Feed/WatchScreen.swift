@@ -250,7 +250,7 @@ struct WatchScreen: View {
                   let bottom = fold.map { $0.first.maxY - 20 } ?? full - Self.barBottom(safe) - (isBeside ? 0 : 54 + 12)
                   CornerButtons(press: press, isOpen: isToolsUp, title: isMain ? "消息" : "返回", symbol: isMain ? "at" : "chevron.backward",
                                 badge: isMain ? router.allUnread : 0, commentCount: model.current.map { Reactions.of($0).comments } ?? 0,
-                                comment: { if let post = model.current { opened(post) } },
+                                comment: { if let post = model.current { opened(post) } }, search: { router.open(.search) },
                                 rate: model.pool.rate, speed: { model.pool.rate = CapsuleSpeed.next(after: model.pool.rate) },
                                 isShown: sheetHeight <= 40 && !writes && scrub == nil) { isMain ? router.open(.messages) : router.back() }
                       .position(x: width - (isBeside ? 20 : 12) - CornerButtons.size.width / 2, y: bottom - CornerButtons.size.height / 2)
@@ -501,10 +501,8 @@ struct WatchScreen: View {
         return [
             // 清晰度松手后单独弹档位（见 wheelEnded），这里不直接动作
             WheelPetal(icon: "sparkles.tv", title: "清晰度", value: q.title, run: {}),
-            // 倍速：松手切到设置里的档位并保持，再选一次恢复正常速度
-            WheelPetal(icon: "gauge.with.dots.needle.67percent", title: "倍速", value: wheelSpeed.speed) {
-                model.pool.rate = model.pool.rate == wheelSpeed ? 1 : wheelSpeed
-            },
+            // 拉黑：松手真拉黑当前作者（抖音接口），并从流里移除这条
+            WheelPetal(icon: "person.slash", title: "拉黑", run: tools.blockAuthor),
             WheelPetal(icon: "square.and.arrow.down", title: "保存", run: tools.save),
             WheelPetal(icon: "hand.thumbsdown", title: "不感兴趣", run: tools.dislike),
         ]
