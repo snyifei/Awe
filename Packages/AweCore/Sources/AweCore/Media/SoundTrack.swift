@@ -526,7 +526,7 @@ private final class Output: @unchecked Sendable {
             }
             if take < n { (a + take).update(repeating: 0, count: n - take); (b + take).update(repeating: 0, count: n - take) }
             if s.gain == s.target {
-                if s.gain == 0 { a.update(repeating: 0, count: n); b.update(repeating: 0, count: n); silent.pointee = true }
+                if s.gain == 0 { a.update(repeating: 0, count: n); b.update(repeating: 0, count: n) } // 不标 silent：标了系统当没在放声音，音量键走铃声、变化通知不到 App
             } else {
                 for i in 0..<n {
                     if s.gain != s.target { s.gain = s.step > 0 ? min(s.gain + s.step, s.target) : max(s.gain + s.step, s.target) }
