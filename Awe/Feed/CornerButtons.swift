@@ -53,6 +53,7 @@ struct CornerButtons: View {
                                 .padding(.horizontal, 4).frame(minWidth: 16, minHeight: 16).background(Color.brand, in: .capsule).fixedSize().offset(x: 13, y: -11)
                         }
                     }
+                    .offset(y: commentCount > 0 ? -2 : 0)
                     .frame(width: Self.size.width, height: 46).contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -62,7 +63,7 @@ struct CornerButtons: View {
                     .overlay(alignment: .bottom) {
                         if commentCount > 0 { Text(commentCount.short).font(.system(size: 10, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize().offset(y: 15) }
                     }
-                    .offset(y: commentCount > 0 ? -7 : 0)
+                    .offset(y: commentCount > 0 ? -4 : 0)
                 .frame(width: Self.size.width, height: 46).contentShape(.rect)
             }
             .buttonStyle(.plain)
