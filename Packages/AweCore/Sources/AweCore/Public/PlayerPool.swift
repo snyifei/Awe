@@ -91,6 +91,7 @@ public final class PlayerPool {
     private final class WeakPool { weak var pool: PlayerPool?; init(_ pool: PlayerPool) { self.pool = pool } }
     private static var allPools: [WeakPool] = []
     private static var volumeWatch: NSKeyValueObservation?
+    private static var foregroundWatch: [NSObjectProtocol]?
     @ObservationIgnored private var switching: Task<Void, Never>?
     @ObservationIgnored private var stalled: Task<Void, Never>?
     /// 流里的直播：同时只连当前这一间
@@ -171,6 +172,19 @@ public final class PlayerPool {
         #if DEBUG
         SoundTrack.log = { DYLiveModel.log("DDSOUND " + $0) }
         #endif
+        // 后台久了音频会话会被系统停掉，音量键变化就通知不到、也没声音；回前台/打断结束时重新激活
+        if Self.foregroundWatch == nil {
+            let nc = NotificationCenter.default
+            Self.foregroundWatch = [
+                nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
+                    AudioSession.activate(); PlayerPool.applyMuteToAllPools()
+                },
+                nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { n in
+                    guard (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue else { return }
+                    AudioSession.activate(); PlayerPool.applyMuteToAllPools()
+                },
+            ]
+        }
     }
 
     deinit {
