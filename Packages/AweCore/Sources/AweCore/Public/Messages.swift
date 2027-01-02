@@ -94,6 +94,8 @@ public final class Inbox {
     public private(set) var strangers: [Conversation] = []
     public private(set) var hasLoaded = false
     public private(set) var error: String?
+    /// 自己最后一条的已读状态文案（已读/未读/群聊已读人数），没有可显示的为 nil
+    public private(set) var readLabel: String?
     public var unread: Int { conversations.reduce(0) { $0 + ($1.isMuted ? 0 : $1.unread) } }
     public var strangerUnread: Int { strangers.reduce(0) { $0 + $1.unread } }
 
@@ -304,14 +306,32 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
     /// 群聊里显示是谁说的
     public let sender: Author?
     let serverID: UInt64
+    /// 这条引用了谁（引用回复）；没有引用为 nil
+    public let quote: Quote?
+    /// 能不能被引用（服务端消息才行）
+    public var canQuote: Bool { serverID > 0 }
 
-    init(_ m: DYIMMessage, me: UInt64, user: DYIMUser?) {
+    public struct Quote: Equatable, Sendable {
+        public let name: String
+        public let summary: String
+        public let cover: URL?
+    }
+
+    init(_ m: DYIMMessage, me: UInt64, user: DYIMUser?, original: DYIMMessage? = nil, originalUser: DYIMUser? = nil) {
         id = m.rowKey
         serverID = m.serverID
         isMine = m.sender == me && me > 0
         date = Date(timeIntervalSince1970: Double(m.createdMS) / 1000)
         state = m.serverID > 0 ? .sent : m.status == DYIMMessage.sending ? .sending : m.status == DYIMMessage.sendFailed ? .failed : m.status == DYIMMessage.sendUnconfirmed ? .unconfirmed : .sent
         sender = user.map { Author(.init(name: $0.name, avatar: $0.avatar, secUid: $0.sec, uid: $0.uid)) }
+        if m.refID > 0 {
+            let hint = (m.refHint.data(using: .utf8)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+            var cover: URL?
+            if let original, case .video(_, let u, _, _, _, _) = original.body { cover = u }
+            let name = originalUser?.name ?? (hint["nickname"] as? String) ?? ""
+            let summary = m.refStatus == 3 ? "原消息已撤回" : (original?.preview ?? (hint["content"] as? String) ?? "未知消息")
+            quote = Quote(name: name, summary: summary, cover: cover)
+        } else { quote = nil }
         func ratio(_ w: Int, _ h: Int, _ fallback: Double) -> Double { w > 0 && h > 0 ? Double(w) / Double(h) : fallback }
         switch m.body {
         case .text(let t): body = .text(t)
@@ -390,6 +410,7 @@ public final class Chat {
                 hasMore = page.hasMore && oldest > 0
             }
             error = nil
+            await updateReadState(c)
             await loadSenders()
             Inbox.shared.markRead(conversation, last: raw.last { $0.serverID > 0 })
         } catch {
@@ -401,6 +422,25 @@ public final class Chat {
                 needsLogin = true
             }
             if raw.isEmpty { self.error = needsLogin ? "登录已失效，请重新登录" : "暂时无法加载，请稍后重试" }
+        }
+    }
+
+    private var lastReadProbe = ""
+    private func updateReadState(_ c: DYIMConversation) async {
+        guard let mine = raw.last(where: { $0.sender == me && $0.serverID > 0 && $0.index > 0 }) else { readLabel = nil; return }
+        let fresh = (try? await im.freshConversation(c.id)) ?? c
+        if fresh.readProbe != lastReadProbe {
+            lastReadProbe = fresh.readProbe
+            DYLiveModel.log("DDREAD type=\(fresh.type) mineIndex=\(mine.index) mineV2=\(mine.indexV2) partRead=\(fresh.partRead) \(fresh.readProbe)")
+        }
+        if fresh.type == 2 {
+            let others = fresh.participants.map(\.uid).filter { $0 != me }
+            guard !others.isEmpty else { readLabel = nil; return }
+            let n = others.filter { (fresh.partRead[$0] ?? 0) >= mine.index }.count
+            readLabel = n > 0 ? "\(n)人已读" : "未读"
+        } else {
+            let peer = fresh.peerUID > 0 ? fresh.peerUID : im.peer(of: fresh.id)
+            readLabel = (fresh.partRead[peer] ?? 0) >= mine.index ? "已读" : "未读"
         }
     }
 
@@ -449,7 +489,14 @@ public final class Chat {
 
     private func rebuild() {
         let mine = me
-        messages = raw.map { ChatMessage($0, me: $0.serverID == 0 ? $0.sender : mine, user: users[String($0.sender)] ?? im.cachedUser(uid: $0.sender)) }
+        let byServer = Dictionary(raw.filter { $0.serverID > 0 }.map { ($0.serverID, $0) }, uniquingKeysWith: { a, _ in a })
+        messages = raw.map { m in
+            let original = m.refID > 0 ? byServer[m.refID] : nil
+            return ChatMessage(m, me: m.serverID == 0 ? m.sender : mine,
+                               user: users[String(m.sender)] ?? im.cachedUser(uid: m.sender),
+                               original: original,
+                               originalUser: original.flatMap { users[String($0.sender)] ?? im.cachedUser(uid: $0.sender) })
+        }
     }
 
     // MARK: 发送
@@ -457,11 +504,25 @@ public final class Chat {
     /// 点进输入框：把发送要用的网页先开着
     public func composeBegan() { if AweClient.shared.session == .signedIn { DYChatPage.warm() } }
 
-    public func send(_ text: String) {
+    public func send(_ text: String, quote quoted: ChatMessage? = nil) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         let content = (try? JSONSerialization.data(withJSONObject: ["aweType": 700, "text": text])).map { String(decoding: $0, as: UTF8.self) } ?? ""
-        push(content, type: 7) { await DYChatPage.send(text, conversation: $0, peer: $1) }
+        guard let quoted, quoted.serverID > 0, let original = raw.first(where: { $0.serverID == quoted.serverID }) else {
+            push(content, type: 7) { await DYChatPage.send(text, conversation: $0, peer: $1) }
+            return
+        }
+        let name = (users[String(original.sender)] ?? im.cachedUser(uid: original.sender))?.name
+            ?? (original.sender == me ? "我" : conversation.name)
+        let hint: [String: Any] = ["version": 1, "refmsg_type": original.type, "nickname": name,
+                                   "content": String(original.preview.prefix(60)),
+                                   "refmsg_uid": String(original.sender), "refmsg_sec_uid": original.secSender]
+        let hintJSON = (try? JSONSerialization.data(withJSONObject: hint)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        let quote = DYChatPage.Quote(refID: String(original.serverID), hint: hintJSON)
+        let group = conversation.isGroup
+        push(content, type: 7, quote: (original.serverID, hintJSON, original.type)) {
+            await DYChatPage.send(text, quote: quote, conversation: $0, peer: $1, isGroup: group)
+        }
     }
 
     /// data：JPEG
@@ -494,8 +555,10 @@ public final class Chat {
     private static let localImage = -7
 
     @discardableResult
-    private func push(_ content: String, type: Int, _ send: @escaping (String, String?) async -> DYChatPage.Outcome) -> String {
+    private func push(_ content: String, type: Int, quote: (id: UInt64, hint: String, type: Int)? = nil,
+                      _ send: @escaping (String, String?) async -> DYChatPage.Outcome) -> String {
         var m = DYIMMessage(serverID: 0, type: type, sender: max(me, 1), createdMS: UInt64(Date.now.timeIntervalSince1970 * 1000), content: content)
+        if let quote { m.refID = quote.id; m.refHint = quote.hint; m.refType = quote.type }
         m.clientID = "local-" + UUID().uuidString
         m.status = DYIMMessage.sending
         raw.append(m)
@@ -535,7 +598,8 @@ public final class Chat {
 
 /// 每个会话最近 60 条存本机，换号时整个清掉
 enum ChatStore {
-    private struct Item: Codable { let s: UInt64; let t: Int; let u: UInt64; let c: UInt64; let b: String; let sec: String; let i: UInt64; let v: UInt64; let cid: String }
+    private struct Item: Codable { let s: UInt64; let t: Int; let u: UInt64; let c: UInt64; let b: String; let sec: String; let i: UInt64; let v: UInt64; let cid: String
+        var ref: UInt64?; var hint: String?; var refType: Int?; var refStatus: Int? }
     private static let dir = URL.cachesDirectory.appending(path: "chats", directoryHint: .isDirectory)
     private static func file(_ id: String) -> URL {
         dir.appending(path: id.replacingOccurrences(of: "[^A-Za-z0-9]", with: "_", options: .regularExpression) + ".json")
@@ -545,13 +609,16 @@ enum ChatStore {
         return items.map {
             var m = DYIMMessage(serverID: $0.s, type: $0.t, sender: $0.u, createdMS: $0.c, content: $0.b)
             m.secSender = $0.sec; m.index = $0.i; m.indexV2 = $0.v; m.clientID = $0.cid
+            m.refID = $0.ref ?? 0; m.refHint = $0.hint ?? ""; m.refType = $0.refType ?? 0; m.refStatus = $0.refStatus ?? 0
             return m
         }
     }
     static func save(_ id: String, _ list: ArraySlice<DYIMMessage>) {
         guard !id.isEmpty else { return }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let items = list.map { Item(s: $0.serverID, t: $0.type, u: $0.sender, c: $0.createdMS, b: $0.content, sec: $0.secSender, i: $0.index, v: $0.indexV2, cid: $0.clientID) }
+        let items = list.map { Item(s: $0.serverID, t: $0.type, u: $0.sender, c: $0.createdMS, b: $0.content, sec: $0.secSender, i: $0.index, v: $0.indexV2, cid: $0.clientID,
+                                    ref: $0.refID > 0 ? $0.refID : nil, hint: $0.refHint.isEmpty ? nil : $0.refHint,
+                                    refType: $0.refType != 0 ? $0.refType : nil, refStatus: $0.refStatus != 0 ? $0.refStatus : nil) }
         try? JSONEncoder().encode(items).write(to: file(id), options: .atomic)
     }
     static func remove(_ id: String) { try? FileManager.default.removeItem(at: file(id)) }

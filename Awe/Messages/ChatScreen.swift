@@ -10,6 +10,7 @@ struct ChatScreen: View {
     @Environment(AweClient.self) private var client
     @Environment(Router.self) private var router
     @State private var tries = 0
+    @State private var quoting: ChatMessage?
 
     private struct Picture: Identifiable { let id: String; let url: URL?; let key: String; let data: Data? }
 
@@ -33,7 +34,8 @@ struct ChatScreen: View {
                     if breaks { Text(m.date.moment).font(.caption).foregroundStyle(.secondary).padding(.top, i == 0 ? 8 : 20).padding(.bottom, 10) }
                     // 同一个人连着说的挨在一起
                     let follows = !breaks && before?.isMine == m.isMine && before?.sender == m.sender && before?.isSystem == false
-                    row(m, showsSender: chat.conversation.isGroup && !m.isMine && !follows, leads: !follows)
+                    row(m, showsSender: chat.conversation.isGroup && !m.isMine && !follows, leads: !follows,
+                        readLabel: m.isMine && m.id == list.last(where: { $0.isMine })?.id ? chat.readLabel : nil)
                         .padding(.top, breaks ? 0 : follows ? 3 : 12)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -56,13 +58,32 @@ struct ChatScreen: View {
             }
         }
         .safeAreaBar(edge: .bottom) {
-            Composer(placeholder: "发消息", draft: draft, onPhoto: { data in
-                guard Features.sendingEnabled else { router.say(Features.sendingNote); return }
-                chat.send(image: data)
-            }) {
-                guard Features.sendingEnabled else { router.say(Features.sendingNote); return }
-                chat.send(draft.text)
-                draft.clear()
+            VStack(spacing: 6) {
+                if let q = quoting?.quote ?? quoting.map({ ChatMessage.Quote(name: $0.sender?.name ?? chat.conversation.name, summary: $0.summary, cover: $0.cover) }) {
+                    HStack(spacing: 8) {
+                        Rectangle().fill(.red).frame(width: 3)
+                        if let cover = q.cover { RemoteImage(url: cover, pixels: 120).frame(width: 36, height: 36).clipShape(.rect(cornerRadius: 6)) }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(q.name.isEmpty ? "引用" : q.name).font(.caption.bold()).lineLimit(1)
+                            Text(q.summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Button("取消引用", systemImage: "xmark.circle.fill") { quoting = nil }
+                            .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(.primary.opacity(0.06), in: .rect(cornerRadius: 12))
+                    .padding(.horizontal, 12)
+                }
+                Composer(placeholder: "发消息", draft: draft, onPhoto: { data in
+                    guard Features.sendingEnabled else { router.say(Features.sendingNote); return }
+                    chat.send(image: data)
+                }) {
+                    guard Features.sendingEnabled else { router.say(Features.sendingNote); return }
+                    chat.send(draft.text, quote: quoting)
+                    quoting = nil
+                    draft.clear()
+                }
             }
         }
         .navigationTitle(chat.conversation.name)
@@ -84,7 +105,7 @@ struct ChatScreen: View {
         .fullScreenCover(item: $picture) { PictureViewer(url: $0.url, key: $0.key, data: $0.data) }
     }
 
-    @ViewBuilder private func row(_ m: ChatMessage, showsSender: Bool, leads: Bool) -> some View {
+    @ViewBuilder private func row(_ m: ChatMessage, showsSender: Bool, leads: Bool, readLabel: String? = nil) -> some View {
         if case .system(let text) = m.body {
             Text(text).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.vertical, 6).padding(.horizontal, 24)
         } else {
@@ -94,8 +115,12 @@ struct ChatScreen: View {
                 else { avatar(m, show: leads) }
                 VStack(alignment: .leading, spacing: 3) {
                     if showsSender, let s = m.sender { Text(s.name).font(.caption).foregroundStyle(.secondary).padding(.leading, 2) }
-                    bubble(m)
+                    VStack(alignment: m.isMine ? .trailing : .leading, spacing: 3) {
+                        if let q = m.quote { quoteBlock(q, mine: m.isMine) }
+                        bubble(m)
+                    }
                         .contextMenu {
+                            if m.canQuote { Button("引用", systemImage: "arrowshape.turn.up.left") { quoting = m; draft.focus() } }
                             if case .text(let t) = m.body { Button("拷贝", systemImage: "doc.on.doc") { UIPasteboard.general.string = t } }
                             Button("删除", systemImage: "trash", role: .destructive) {
                                 Task { do { try await chat.delete(m) } catch { router.handle(error) } }
@@ -103,6 +128,10 @@ struct ChatScreen: View {
                         }
                 }
                 if !m.isMine { Spacer(minLength: 56) }
+            }
+            if let readLabel {
+                Text(readLabel).font(.caption2).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 3).padding(.trailing, 4)
             }
         }
     }
@@ -168,6 +197,20 @@ struct ChatScreen: View {
         }
     }
 
+    private func quoteBlock(_ q: ChatMessage.Quote, mine: Bool) -> some View {
+        HStack(spacing: 8) {
+            Rectangle().fill(mine ? Color.primary.opacity(0.35) : Color.red.opacity(0.7)).frame(width: 3)
+            if let cover = q.cover { RemoteImage(url: cover, pixels: 120).frame(width: 36, height: 36).clipShape(.rect(cornerRadius: 6)) }
+            VStack(alignment: .leading, spacing: 1) {
+                if !q.name.isEmpty { Text(q.name).font(.caption.bold()).lineLimit(1) }
+                Text(q.summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(.primary.opacity(0.06), in: .rect(cornerRadius: 12))
+        .frame(maxWidth: 260, alignment: .leading)
+    }
+
     private func words(_ t: String, _ mine: Bool) -> some View {
         RichText(t, size: 21).font(.body)
             .foregroundStyle(mine ? .page : .primary)
@@ -178,6 +221,17 @@ struct ChatScreen: View {
 
 private extension ChatMessage {
     var isSystem: Bool { if case .system = body { true } else { false } }
+    var summary: String {
+        switch body {
+        case .text(let t): t
+        case .post(_, _, let title, _, _): title.isEmpty ? "[视频]" : "[视频] " + title
+        case .image: "[图片]"
+        case .sticker: "[表情]"
+        case .system(let t): t
+        case .unsupported: "[消息]"
+        }
+    }
+    var cover: URL? { if case .post(_, let c, _, _, _) = body { c } else { nil } }
 }
 
 extension Date {

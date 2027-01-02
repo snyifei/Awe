@@ -98,6 +98,9 @@ struct DYIMConversation: Equatable {
     var peerSec: String = ""        // 单聊对方 sec_uid（最后一条消息若由对方发出，取 sec_sender）
     var last: DYIMMessage?          // 最后一条消息
     var participants: [(uid: UInt64, sec: String)] = []
+    /// 参与者各自的候选已读 index（Participant 里除 uid 外的整数，取最像消息 index 的）；字段号未确证，探针见 readProbe
+    var partRead: [UInt64: UInt64] = [:]
+    var readProbe: String = ""
     var mode = 0                         // core_info.mode（16）：非 0 = 陌生人关系会话
     var coreExt: [String: String] = [:]  // core_info.ext（11）
     var settingExt: [String: String] = [:] // setting_info.ext（9）
@@ -131,6 +134,11 @@ struct DYIMMessage: Equatable, Identifiable {
     var status: Int = 0             // 12 status
     var clientID: String = ""       // ext s:client_message_id
     var ext: [String: String] = [:]
+    /// 引用回复（MessageBody field 18 reference_info）：被引用消息 server id / hint JSON / 类型 / 状态
+    var refID: UInt64 = 0
+    var refHint: String = ""
+    var refType: Int = 0
+    var refStatus: Int = 0
     /// 系统提示（SYSTEM=1 / SYSTEM_COMPAT=1006 / 服务端下发）：如「对方回复或关注你之前，只能发送一条文字消息」
     var isSystem: Bool { type == 1 || type == 1006 || ext["a:is_server"] == "true" }
     /// 同官方 Message.visible：服务端禁用(status=1)、特殊消息(≥50000)不显示；s:visible / s:invisible 名单按自己 uid 判断
@@ -554,12 +562,30 @@ final class DYNativeIM {
         c.coreExt = Self.map(core?[11])
         c.settingExt = Self.map(setting?[9])
         // first_page_participants（6）= ParticipantsPage{1: [Participant{1 user_id, 5 sec_uid}]}
+        var probe: [String] = []
+        func ints(_ fields: DYPB.Fields?, _ tag: String) -> [Int: UInt64] {
+            var out: [Int: UInt64] = [:]
+            for (k, vs) in (fields ?? [:]).sorted(by: { $0.key < $1.key }) {
+                if let v = vs.first?.int { out[k] = v; probe.append("\(tag)\(k)=\(v)") }
+            }
+            return out
+        }
+        _ = ints(f, "top")
+        _ = ints(core, "core")
+        _ = ints(setting, "set")
         if let page = f.sub(6) {
-            c.participants = (page[1] ?? []).compactMap { v in
-                guard let p = v.data.flatMap(DYPB.decode), let uid = p.int(1) else { return nil }
-                return (uid, p.string(5) ?? "")
+            for v in page[1] ?? [] {
+                guard let p = v.data.flatMap(DYPB.decode), let uid = p.int(1) else { continue }
+                c.participants.append((uid, p.string(5) ?? ""))
+                let fields = ints(p, "part\(uid):")
+                // 已读 index 候选：排除 uid 本身、时间戳量级和 role 量级，取最大的那个
+                let candidates = fields.filter { $0.key != 1 && $0.value > 2 && $0.value < 100_000_000 }.values
+                if let best = candidates.max() { c.partRead[uid] = best }
             }
         }
+        let readExt = (c.coreExt.merging(c.settingExt) { a, _ in a }).filter { $0.key.lowercased().contains("read") }
+        if !readExt.isEmpty { probe.append("ext=" + readExt.map { "\($0.key)=\($0.value)" }.joined(separator: ",")) }
+        c.readProbe = probe.joined(separator: " ")
         return c
     }
 
@@ -574,6 +600,12 @@ final class DYNativeIM {
         m.status = Int(truncatingIfNeeded: f.int(12) ?? 0)
         m.ext = Self.map(f[9])
         m.clientID = m.ext["s:client_message_id"] ?? ""
+        if let ref = f.sub(18) {
+            m.refID = ref.int(1) ?? 0
+            m.refHint = ref.string(2) ?? ""
+            m.refType = Int(truncatingIfNeeded: ref.int(3) ?? 0)
+            m.refStatus = Int(truncatingIfNeeded: ref.int(4) ?? 0)
+        }
         return m
     }
 
@@ -810,6 +842,8 @@ final class DYNativeIM {
         var fresh = try await refresh(c)
         if fresh.last == nil { fresh.last = c.last }
         if fresh.participants.isEmpty { fresh.participants = c.participants }
+        if fresh.partRead.isEmpty { fresh.partRead = c.partRead }
+        if fresh.readProbe.isEmpty { fresh.readProbe = c.readProbe }
         fresh.peerUID = c.peerUID; fresh.peerSec = c.peerSec
         conversations[c.id] = fresh
         return fresh

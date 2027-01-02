@@ -375,4 +375,70 @@ enum DYWebScripts {
       return result(/登录后分享|扫码登录|登录其他账号/.test(text) ? 'login' : 'ready');
     })()
     """#
+
+    /// 带引用发送：探针先 dump buildText 源码里 referenceHint 附近、依次试候选参数形状，
+    /// 哪个让 messageInfo 带上被引用 id 就用哪个经官方 adapter 发；都不带就不发（不静默丢引用）。
+    /// 返回 JSON {state, probe}，probe 进诊断日志 DDQUOTE。
+    static let quoteSend = officialRuntime + #"""
+    await (async () => {
+      const done = (state, probe) => JSON.stringify({state, probe});
+      const official = window.__ddOfficialIM?.();
+      if (!official?.adapter || !official?.buildText) return done('no-official', 'adapter/buildText missing');
+      const src = String(official.buildText);
+      const at = src.indexOf('referenceHint');
+      const probe = ['src@' + at + ':' + (at >= 0 ? src.slice(Math.max(0, at - 160), at + 220).replace(/\s+/g, ' ') : src.slice(0, 300).replace(/\s+/g, ' '))];
+      let hintObj = null;
+      try { hintObj = JSON.parse(hint); } catch (_) {}
+      const refInfo = {referenced_message_id: refId, hint, referencedMessageId: refId, referenceHint: hint};
+      const candidates = [
+        ['referenceHintObj', () => official.buildText({text, referenceHint: hintObj})],
+        ['referenceHintStr', () => official.buildText({text, referenceHint: hint})],
+        ['referenceInfo', () => official.buildText({text, referenceInfo: refInfo})],
+        ['refMsgInfo', () => official.buildText({text, refMsgInfo: refInfo})],
+        ['reference', () => official.buildText({text, reference: refInfo})],
+        ['quotedMessage', () => official.buildText({text, quotedMessage: refInfo})],
+        ['secondArg', () => official.buildText({text}, refInfo)],
+      ];
+      const dump = v => { try { return JSON.stringify(v, (k, x) => typeof x === 'bigint' ? String(x) : x) || ''; } catch (_) { return ''; } };
+      let messageInfo = null, shape = '';
+      for (const [name, make] of candidates) {
+        try {
+          const info = make();
+          const flat = dump(info);
+          const has = flat.includes(refId) || /reference|ref_msg|refMsg/i.test(flat.replace(/"text":"[^"]*"/, ''));
+          probe.push(name + '=' + (has ? 'hit' : 'miss') + '(' + flat.slice(0, 160) + ')');
+          if (has && info) { messageInfo = info; shape = name; break; }
+        } catch (e) { probe.push(name + '=err'); }
+      }
+      if (!messageInfo) {
+        // 最后手段：buildText 正常构建后把引用字段直接挂到 messageInfo 上，adapter 若认就带上
+        try {
+          messageInfo = official.buildText({text});
+          if (messageInfo && typeof messageInfo === 'object') {
+            messageInfo.referenceInfo = refInfo;
+            messageInfo.refMsgInfo = refInfo;
+            messageInfo.referenceHint = hint;
+            shape = 'direct-set';
+            probe.push('direct-set(' + dump(messageInfo).slice(0, 160) + ')');
+          }
+        } catch (_) { probe.push('direct-set=err'); }
+      }
+      if (!messageInfo) return done('quote-unsupported', probe.join(' | '));
+      probe.push('shape=' + shape);
+      const target = isGroup ? {conversationId: cid} : (uid ? {uid} : {conversationId: cid});
+      return await new Promise(resolve => {
+        let complete = false;
+        const finish = state => { if (!complete) { complete = true; clearTimeout(timer); resolve(done(state, probe.join(' | '))); } };
+        const timer = setTimeout(() => finish('unconfirmed'), 20000);
+        try {
+          const pending = official.adapter.sendMessage({...target, conversationType: isGroup ? 2 : 1, messageInfo,
+            options: {enter_method: 'chat_page', beforeSend: () => {}, afterSend: result => {
+              const success = result?.[0]?.[0]?.res?.success;
+              finish(success === true ? 'sent' : success === false ? 'rejected' : 'unconfirmed');
+            }}});
+          Promise.resolve(pending).catch(() => finish('unconfirmed'));
+        } catch (_) { finish('unconfirmed'); }
+      });
+    })()
+    """#
 }

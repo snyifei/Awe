@@ -42,6 +42,29 @@ enum DYChatPage {
         }
     }
 
+    /// 带引用发送要带的东西：被引用消息 server id + hint JSON
+    struct Quote: Sendable { let refID: String; let hint: String }
+
+    static func send(_ text: String, quote: Quote, conversation id: String, peer: String?, isGroup: Bool) async -> Outcome {
+        await exclusive {
+            await run(id: id, peer: peer) { web, _ in
+                let raw = try? await web.callAsyncJavaScript(DYWebScripts.quoteSend, arguments: [
+                    "cid": id, "uid": peer ?? "", "text": text, "refId": quote.refID, "hint": quote.hint, "isGroup": isGroup,
+                ], contentWorld: .page)
+                guard let raw = raw as? String,
+                      let o = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any],
+                      let state = o["state"] as? String else { return .unconfirmed }
+                DYLiveModel.log("DDQUOTE \(state) \(o["probe"] as? String ?? "")")
+                switch state {
+                case "sent": return .submitted
+                case "quote-unsupported", "no-official": return .notSent(state)
+                case "rejected": return .notSent("rejected")
+                default: return .unconfirmed
+                }
+            }
+        }
+    }
+
     static func send(image: Data, conversation id: String, peer: String?) async -> Outcome {
         await exclusive {
             await run(id: id, peer: peer) { web, key in
