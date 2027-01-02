@@ -27,6 +27,7 @@ struct WatchScreen: View {
     @State private var wheelMain: Int?
     /// 松手落在清晰度上之后，档位条出现在这个高度（nil = 不显示）
     @State private var qualityAt: CGFloat?
+    @State private var sharesPost: Post?
     /// 文案展开了，和它能点的范围
     @State private var readsAll = false
     @State private var captionHit = CGRect.zero
@@ -221,6 +222,7 @@ struct WatchScreen: View {
                       }
                   }
                   .animation(.smooth(duration: 0.2), value: qualityAt)
+                  .sheet(item: $sharesPost) { ShareSheet(post: $0) }
                   .sensoryFeedback(.selection, trigger: wheelMain)
                   if let fold, let post = model.current {
                       deck(post, in: fold.second, trailing: fold.isTabletop ? 0 : safe.trailing, holdsControls: fold.isTabletop,
@@ -508,17 +510,14 @@ struct WatchScreen: View {
         return v > 0 ? Float(v) : 1.5
     }
 
-    /// 轮盘上的四颗：清晰度（点一下切下一档）、倍速、保存、不感兴趣
+    /// 轮盘上的四颗：保存（上）、拉黑（右）、分享（下）、什么垃圾（左）
     private func wheelPetals(_ post: Post) -> [WheelPetal] {
         let tools = PostTools(post: post, model: model, client: client, router: router)
-        let q = model.pool.clock.pendingQuality ?? model.pool.clock.quality
         return [
-            // 清晰度松手后单独弹档位（见 wheelEnded），这里不直接动作
-            WheelPetal(icon: "sparkles.tv", title: "清晰度", value: q.title, run: {}),
-            // 拉黑：松手真拉黑当前作者（抖音接口），并从流里移除这条
-            WheelPetal(icon: "person.slash", title: "拉黑", run: tools.blockAuthor),
             WheelPetal(icon: "square.and.arrow.down", title: "保存", run: tools.save),
-            WheelPetal(icon: "hand.thumbsdown", title: "不感兴趣", run: tools.dislike),
+            WheelPetal(icon: "person.slash", title: "拉黑", run: tools.blockAuthor),
+            WheelPetal(icon: "square.and.arrow.up", title: "分享") { sharesPost = post },
+            WheelPetal(icon: "hand.thumbsdown", title: "什么垃圾", run: tools.dislike),
         ]
     }
 
@@ -548,11 +547,6 @@ struct WatchScreen: View {
         let postID = wheelPostID
         cancelWheel()
         guard committed, isFront, scenePhase == .active, let post = model.current, post.id == postID, let m else { return }
-        // 清晰度：松手后弹档位条让你选；其余直接执行
-        if m == 0, !post.qualities.isEmpty {
-            withAnimation(.smooth(duration: 0.2)) { qualityAt = center?.y }
-            return
-        }
         let petals = wheelPetals(post)
         if petals.indices.contains(m) { petals[m].run() }
     }
